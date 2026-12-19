@@ -1,0 +1,490 @@
+﻿AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FieldFrost 3.0 Serverless Backend (Cognito + API Gateway HTTP API JWT + Lambda Python 3.12 + DynamoDB)
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: >-
+      Allowed CORS origin for API Gateway and Lambda responses.
+      Use '*' only for local testing; in production set this to your exact
+      HTTPS frontend origin (for example: https://your-fieldfrost-domain.com).
+
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+    Description: Deployment environment label used for Cognito pool and client naming.
+
+  PaginationTokenSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: >-
+      HMAC-SHA256 secret used to sign DynamoDB pagination continuation tokens.
+      Must be supplied securely at deploy time (e.g., from AWS Secrets Manager
+      or SSM Parameter Store). Never commit or hardcode this value.
+
+  EnableDynamoDbPitr:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      Enable DynamoDB Point-in-Time Recovery (incurs extra AWS storage charges).
+      Defaults to 'false' so paid features are not enabled automatically.
+
+Conditions:
+  UseDynamoDbPitr: !Equals [!Ref EnableDynamoDbPitr, 'true']
+
+Rules:
+  DisallowWildcardCorsInProd:
+    RuleCondition: !Equals [!Ref EnvironmentName, prod]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AllowedOrigin, '*']]
+        AssertDescription: AllowedOrigin must not be '*' when EnvironmentName is prod.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        FIELDS_TABLE: !Ref FieldsTable
+        FARMERS_TABLE: !Ref FarmersTable
+        ALERTS_TABLE: !Ref AlertsTable
+        REPORTS_TABLE: !Ref CommunityReportsTable
+        NOTIFICATIONS_TABLE: !Ref NotificationsTable
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+        OWNER_INDEX_NAME: ownerId-index
+        ADMIN_GROUP_NAME: admins
+        FARMER_GROUP_NAME: farmers
+        PAGINATION_TOKEN_SECRET: !Ref PaginationTokenSecret
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # Amazon Cognito User Pool (Email-based registration + verification)
+  # ---------------------------------------------------------------------------
+  FieldFrostUserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub 'fieldfrost-${EnvironmentName}-users'
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      UsernameConfiguration:
+        CaseSensitive: false
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 7
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+      LambdaConfig:
+        PostConfirmation: !GetAtt PostConfirmationFunction.Arn
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: name
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+
+  # Public SPA App Client (no client secret, safe for React + Vite)
+  FieldFrostUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub 'fieldfrost-${EnvironmentName}-spa-client'
+      UserPoolId: !Ref FieldFrostUserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  # Cognito Role Groups (only AWS IAM administrators can assign admin membership)
+  FarmersGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: farmers
+      Description: Standard FieldFrost farmer and family guardian accounts.
+      Precedence: 10
+      UserPoolId: !Ref FieldFrostUserPool
+
+  AdminsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: admins
+      Description: Privileged FieldFrost administrators (assigned by AWS admins only).
+      Precedence: 1
+      UserPoolId: !Ref FieldFrostUserPool
+
+  # ---------------------------------------------------------------------------
+  # API Gateway HTTP API with Cognito JWT Authorizer
+  # ---------------------------------------------------------------------------
+  FieldFrostApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${FieldFrostUserPool}'
+              audience:
+                - !Ref FieldFrostUserPoolClient
+
+  # Dedicated role for PostConfirmationFunction so PostConfirmationGroupPolicy
+  # can scope AdminAddUserToGroup to the exact FieldFrostUserPool ARN without
+  # introducing a CloudFormation circular dependency.
+  # Note: AWS IAM does not provide a GroupName condition key for
+  # cognito-idp:AdminAddUserToGroup; restriction to the 'farmers' group is
+  # strictly enforced in handler.cognito_post_confirmation_handler.
+  PostConfirmationFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: handler.cognito_post_confirmation_handler
+      Role: !GetAtt PostConfirmationFunctionRole.Arn
+
+  PostConfirmationGroupPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: FieldFrostAssignFarmerGroupOnly
+      Roles:
+        - !Ref PostConfirmationFunctionRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AssignFarmerGroupInFieldFrostPoolOnly
+            Effect: Allow
+            Action:
+              - cognito-idp:AdminAddUserToGroup
+            Resource: !GetAtt FieldFrostUserPool.Arn
+
+  PostConfirmationPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PostConfirmationFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt FieldFrostUserPool.Arn
+
+  # ---------------------------------------------------------------------------
+  # AWS Lambda Backend (Python 3.12)
+  # ---------------------------------------------------------------------------
+  FieldFrostFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: handler.lambda_handler
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref FieldFrostUserPool
+      Policies:
+        - Statement:
+            - Sid: CognitoListUsers
+              Effect: Allow
+              Action:
+                - cognito-idp:ListUsers
+              Resource: !GetAtt FieldFrostUserPool.Arn
+            - Sid: FieldsTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt FieldsTable.Arn
+                - !Sub '${FieldsTable.Arn}/index/ownerId-index'
+            - Sid: FarmersTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt FarmersTable.Arn
+                - !Sub '${FarmersTable.Arn}/index/ownerId-index'
+            - Sid: AlertsTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt AlertsTable.Arn
+                - !Sub '${AlertsTable.Arn}/index/ownerId-index'
+            - Sid: CommunityReportsTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Scan
+              Resource: !GetAtt CommunityReportsTable.Arn
+            - Sid: NotificationsTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt NotificationsTable.Arn
+                - !Sub '${NotificationsTable.Arn}/index/ownerId-index'
+      Events:
+        # Public endpoint (health check only)
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FieldFrostApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+        # Protected endpoints (require valid Cognito JWT via DefaultAuthorizer)
+        Weather:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /weather, Method: GET }
+        ListFields:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields, Method: GET }
+        CreateField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields, Method: POST }
+        GetField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/fields/{id}', Method: GET }
+        UpdateField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/fields/{id}', Method: PUT }
+        DeleteField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/fields/{id}', Method: DELETE }
+        FieldRisk:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/fields/{id}/risk', Method: GET }
+        ListReports:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /community-reports, Method: GET }
+        CreateReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /community-reports, Method: POST }
+        ListFarmers:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /farmers, Method: GET }
+        CreateFarmer:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /farmers, Method: POST }
+        UpdateFarmer:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/farmers/{id}', Method: PUT }
+        DeleteFarmer:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/farmers/{id}', Method: DELETE }
+        ListAlerts:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /alerts, Method: GET }
+        AckAlert:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/alerts/{id}/ack', Method: POST }
+        ListNotifications:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /notifications, Method: GET }
+        MarkNotificationRead:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/notifications/{id}/read', Method: POST }
+
+        # Admin-only endpoints (JWT verified by API Gateway + 'admins' group enforced in Lambda)
+        AdminOverview:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /admin/overview, Method: GET }
+        AdminListFarmers:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /admin/farmers, Method: GET }
+        AdminUpdateReportStatus:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: '/admin/reports/{id}/status', Method: POST }
+
+  # ---------------------------------------------------------------------------
+  # Amazon DynamoDB Tables (retained on delete/replace to prevent data loss)
+  # ---------------------------------------------------------------------------
+  FieldsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [UseDynamoDbPitr, true, false]
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+        - { AttributeName: ownerId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: ownerId-index
+          KeySchema:
+            - { AttributeName: ownerId, KeyType: HASH }
+          Projection:
+            ProjectionType: ALL
+
+  FarmersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [UseDynamoDbPitr, true, false]
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+        - { AttributeName: ownerId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: ownerId-index
+          KeySchema:
+            - { AttributeName: ownerId, KeyType: HASH }
+          Projection:
+            ProjectionType: ALL
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [UseDynamoDbPitr, true, false]
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+        - { AttributeName: ownerId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: ownerId-index
+          KeySchema:
+            - { AttributeName: ownerId, KeyType: HASH }
+          Projection:
+            ProjectionType: ALL
+
+  CommunityReportsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [UseDynamoDbPitr, true, false]
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [UseDynamoDbPitr, true, false]
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+        - { AttributeName: ownerId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: ownerId-index
+          KeySchema:
+            - { AttributeName: ownerId, KeyType: HASH }
+          Projection:
+            ProjectionType: ALL
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway HTTP API endpoint URL
+    Value: !Sub 'https://${FieldFrostApi}.execute-api.${AWS::Region}.amazonaws.com'
+  CognitoUserPoolId:
+    Description: Amazon Cognito User Pool ID
+    Value: !Ref FieldFrostUserPool
+  CognitoUserPoolClientId:
+    Description: Amazon Cognito Public SPA App Client ID (no secret)
+    Value: !Ref FieldFrostUserPoolClient
+  CognitoIssuerUrl:
+    Description: Cognito JWT issuer URL
+    Value: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${FieldFrostUserPool}'
+  AwsRegion:
+    Description: AWS Region for this deployment
+    Value: !Ref AWS::Region

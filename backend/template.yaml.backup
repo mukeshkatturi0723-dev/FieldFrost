@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FieldFrost 3.0 Serverless Backend (API Gateway + Lambda Python + DynamoDB)
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        FIELDS_TABLE: !Ref FieldsTable
+        REPORTS_TABLE: !Ref CommunityReportsTable
+        NOTIFICATIONS_TABLE: !Ref NotificationsTable
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+
+Resources:
+  FieldFrostApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        AllowHeaders: [Content-Type, Authorization]
+
+  FieldFrostFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FieldsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CommunityReportsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+      Events:
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /health, Method: GET }
+        Weather:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /weather, Method: GET }
+        ListFields:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields, Method: GET }
+        CreateField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields, Method: POST }
+        GetField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields/{id}, Method: GET }
+        UpdateField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields/{id}, Method: PUT }
+        DeleteField:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields/{id}, Method: DELETE }
+        FieldRisk:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /fields/{id}/risk, Method: GET }
+        ListReports:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /community-reports, Method: GET }
+        CreateReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /community-reports, Method: POST }
+        ListNotifications:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FieldFrostApi, Path: /notifications, Method: GET }
+
+  FieldsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+
+  CommunityReportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway HTTP API endpoint URL
+    Value: !Sub 'https://${FieldFrostApi}.execute-api.${AWS::Region}.amazonaws.com'

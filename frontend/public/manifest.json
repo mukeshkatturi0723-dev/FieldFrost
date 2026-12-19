@@ -1,0 +1,9 @@
+{
+  "name": "FieldFrost — Winter Crop Risk Intelligence",
+  "short_name": "FieldFrost",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#163a2b",
+  "description": "Visual-first, voice-enabled, multilingual agricultural intelligence platform."
+}

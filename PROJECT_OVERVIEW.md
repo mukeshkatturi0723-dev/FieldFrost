@@ -1,0 +1,25 @@
+# FieldFrost 3.0 — Project Overview
+
+- **Product:** FieldFrost — Winter Crop Risk & Field Decision-Support Platform
+- **Tagline:** Smarter Winter Decisions for Every Field.
+- **Target Users:** Smallholder farmers (including Telugu-first users, limited reading ability, and low-bandwidth Android smartphones), family members monitoring remotely, agricultural students, and field scouts.
+- **Modes:**
+  - **Simple Farmer Mode (Default):** Visual-first crop cards, large icons, minimal text, speaker buttons, floating microphone, bottom navigation bar.
+  - **Advanced Mode:** Detailed Recharts forecasts, risk factor breakdowns, multi-field comparison, hourly & weekly tables.
+- **Frontend API Mode:**
+  - Configured via `frontend/.env` using `VITE_API_BASE_URL`.
+  - When `VITE_API_BASE_URL` is empty, the frontend runs explicitly in **Demo Mode** (localStorage persistence + direct Open-Meteo weather/geocoding).
+  - When `VITE_API_BASE_URL` is set to a deployed AWS API Gateway URL, requests target the AWS backend directly and **do not** silently fall back to mock data on failure.
+- **Core Modules:**
+  - `frontend/src/services/api.js` — Mode-aware AWS API Gateway client (`demo` vs `live`)
+  - `frontend/src/services/weatherService.js` — Live Open-Meteo Forecast API + offline caching
+  - `frontend/src/services/locationService.js` — Open-Meteo Geocoding + spoken village parser
+  - `frontend/src/services/cropRiskEngine.js` — Modular experimental crop risk engine
+  - `frontend/src/services/fieldPriorityEngine.js` — Multi-field priority ranking
+  - `frontend/src/services/communityService.js` — Community observations & verification states
+  - `frontend/src/services/familyService.js` — Family Guardian local demo service
+  - `frontend/src/services/voiceService.js` — Cached regional MP3 TTS + Web Speech STT
+  - `backend/lambda/handler.py` — AWS Lambda Python 3.12 REST backend (not yet deployed)
+  - `backend/template.yaml` — AWS SAM template (API Gateway HTTP API + Lambda + 5 DynamoDB tables)
+- **Experimental Disclaimer:** Crop-risk scores are experimental weather-based monitoring indicators, not scientifically validated crop-damage predictions or official warnings.
+- **Security Note:** Production authentication (e.g., Amazon Cognito JWT authorizer) and per-user data isolation are required before deploying for real farmer/family data.

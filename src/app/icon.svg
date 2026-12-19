@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#0B1F3A"/>
+  <!-- Open book base -->
+  <path d="M14 44.5C19 42.5 25.5 42.5 32 45.5C38.5 42.5 45 42.5 50 44.5V35.5C45 33.5 38.5 33.5 32 36.5C25.5 33.5 19 33.5 14 35.5V44.5Z" fill="#FFFFFF" fill-opacity="0.96"/>
+  <path d="M32 36.5V45.5" stroke="#0B1F3A" stroke-width="2" stroke-linecap="round"/>
+  <!-- Graduation cap -->
+  <path d="M32 16L13 24.5L32 33L51 24.5L32 16Z" fill="#2563EB"/>
+  <path d="M21 28.5V33.2C21 33.2 25.5 35.5 32 35.5C38.5 35.5 43 33.2 43 33.2V28.5" stroke="#60A5FA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Tassel / upward growth accent -->
+  <path d="M51 24.5V34" stroke="#60A5FA" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="51" cy="35" r="2.2" fill="#60A5FA"/>
+  <!-- Subtle upward growth chevron -->
+  <path d="M26 51.5L32 47.5L38 51.5" stroke="#3B82F6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
