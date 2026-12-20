@@ -107,17 +107,59 @@ export const INDIA_STATES = {
   'West Bengal': ['Kolkata', 'Siliguri', 'Asansol', 'Durgapur', 'Bardhaman'],
 };
 
+const STATE_CROPS = {
+  'andhra pradesh': ['Paddy (Rice)', 'Chilli', 'Lemon (Nimbu / Acid Lime)', 'Groundnut (Peanut)', 'Mango', 'Cotton'],
+  telangana: ['Paddy (Rice)', 'Cotton', 'Chilli', 'Turmeric', 'Maize (Corn)', 'Sweet Lime (Mosambi / Bathayi)'],
+  'tamil nadu': ['Paddy (Rice)', 'Banana', 'Sugarcane', 'Coconut', 'Groundnut (Peanut)', 'Turmeric'],
+  karnataka: ['Ragi (Finger Millet)', 'Coffee', 'Areca Nut (Betel Nut)', 'Paddy (Rice)', 'Maize (Corn)', 'Tomato'],
+  kerala: ['Coconut', 'Rubber', 'Black Pepper', 'Banana', 'Cardamom (Elaichi)', 'Ginger'],
+  maharashtra: ['Sugarcane', 'Cotton', 'Onion', 'Grapes', 'Soybean', 'Lemon (Nimbu / Acid Lime)'],
+  gujarat: ['Groundnut (Peanut)', 'Cotton', 'Cumin (Jeera)', 'Castor', 'Lemon (Nimbu / Acid Lime)', 'Mango'],
+  'madhya pradesh': ['Soybean', 'Wheat', 'Bengal Gram (Chickpea)', 'Garlic', 'Onion', 'Mustard'],
+  punjab: ['Wheat', 'Paddy (Rice)', 'Cotton', 'Maize (Corn)', 'Sugarcane', 'Potato'],
+  haryana: ['Wheat', 'Paddy (Rice)', 'Mustard', 'Bajra (Pearl Millet)', 'Sugarcane', 'Cotton'],
+  'uttar pradesh': ['Wheat', 'Sugarcane', 'Paddy (Rice)', 'Potato', 'Mango', 'Green Peas'],
+  'west bengal': ['Paddy (Rice)', 'Jute', 'Potato', 'Tea', 'Brinjal (Eggplant)', 'Mustard'],
+  rajasthan: ['Bajra (Pearl Millet)', 'Mustard', 'Cumin (Jeera)', 'Bengal Gram (Chickpea)', 'Wheat', 'Groundnut (Peanut)'],
+  bihar: ['Paddy (Rice)', 'Wheat', 'Maize (Corn)', 'Potato', 'Lentil (Masoor)', 'Banana'],
+  odisha: ['Paddy (Rice)', 'Groundnut (Peanut)', 'Turmeric', 'Cashew', 'Green Gram (Moong)', 'Brinjal (Eggplant)'],
+  assam: ['Tea', 'Paddy (Rice)', 'Jute', 'Ginger', 'Banana', 'Areca Nut (Betel Nut)'],
+};
+
 /**
- * Simple weather-aware crop suitability suggestion for the farmer's region.
+ * Location- and weather-aware crop suitability suggestions.
  */
-export function getCropSuggestions(weather) {
-  if (!weather) {
-    return ['Paddy', 'Maize', 'Groundnut'];
+export function getCropSuggestions(weather, activeLocation = null) {
+  const stateKey = String(
+    activeLocation?.admin1 || activeLocation?.state || ''
+  ).trim().toLowerCase();
+
+  let regionMatch = null;
+  if (stateKey) {
+    for (const [stateName, crops] of Object.entries(STATE_CROPS)) {
+      if (stateKey.includes(stateName)) {
+        regionMatch = crops;
+        break;
+      }
+    }
   }
-  const t = weather.temperatureC ?? 24;
-  const r = weather.rainProbabilityPercent ?? 0;
-  if (t <= 18) return ['Wheat', 'Bengal Gram (Chickpea)', 'Mustard', 'Potato'];
-  if (r >= 45) return ['Paddy (Rice)', 'Maize (Corn)', 'Soybean', 'Turmeric'];
-  if (t >= 28) return ['Cotton', 'Groundnut (Peanut)', 'Chilli', 'Red Gram (Pigeon Pea)'];
-  return ['Maize (Corn)', 'Tomato', 'Onion', 'Chilli', 'Wheat'];
+
+  const t = weather?.temperatureC ?? 24;
+  const r = weather?.rainProbabilityPercent ?? 0;
+
+  let weatherCrops;
+  if (t <= 18) weatherCrops = ['Wheat', 'Bengal Gram (Chickpea)', 'Mustard', 'Potato'];
+  else if (r >= 45) weatherCrops = ['Paddy (Rice)', 'Maize (Corn)', 'Soybean', 'Turmeric'];
+  else if (t >= 28) weatherCrops = ['Cotton', 'Groundnut (Peanut)', 'Chilli', 'Lemon (Nimbu / Acid Lime)'];
+  else weatherCrops = ['Maize (Corn)', 'Tomato', 'Onion', 'Chilli', 'Lemon (Nimbu / Acid Lime)'];
+
+  if (regionMatch) {
+    const merged = [...regionMatch];
+    for (const c of weatherCrops) {
+      if (!merged.includes(c)) merged.push(c);
+    }
+    return merged.slice(0, 6);
+  }
+
+  return weatherCrops;
 }

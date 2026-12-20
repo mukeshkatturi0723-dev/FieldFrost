@@ -155,7 +155,7 @@ export default function Dashboard({
 
   const savedFields = isLiveBackend ? fields || [] : fields || loadFields();
   const fieldPriorities = evaluateFieldPriority(savedFields, data);
-  const suggestedCrops = getCropSuggestions(weather);
+  const suggestedCrops = getCropSuggestions(weather, activeLocation);
   const recentAlerts = (alerts || []).slice(0, 3);
   const unreadAlerts = (alerts || []).filter((a) => !a.read && !a.acknowledged).length;
 
