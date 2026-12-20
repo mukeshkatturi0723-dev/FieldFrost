@@ -27,7 +27,7 @@ export const INDIAN_CROPS = [
   { id: 'sunflower', name: 'Sunflower', group: 'Oilseed' },
   { id: 'sesame', name: 'Sesame (Til)', group: 'Oilseed' },
   { id: 'castor', name: 'Castor', group: 'Oilseed' },
-  { id: 'oil-palm', name: 'Oil Palm', group: 'Oilseed / Plantation' },
+  { id: 'oil-palm', name: 'Oil Palm (Palm Oil)', group: 'Oilseed / Plantation' },
 
   // Cash Crops & Plantation
   { id: 'cotton', name: 'Cotton', group: 'Cash Crop' },
@@ -108,8 +108,8 @@ export const INDIA_STATES = {
 };
 
 const STATE_CROPS = {
-  'andhra pradesh': ['Paddy (Rice)', 'Chilli', 'Lemon (Nimbu / Acid Lime)', 'Groundnut (Peanut)', 'Mango', 'Cotton'],
-  telangana: ['Paddy (Rice)', 'Cotton', 'Chilli', 'Turmeric', 'Maize (Corn)', 'Sweet Lime (Mosambi / Bathayi)'],
+  'andhra pradesh': ['Oil Palm (Palm Oil)', 'Lemon (Nimbu / Acid Lime)', 'Paddy (Rice)', 'Chilli', 'Mango', 'Groundnut (Peanut)'],
+  telangana: ['Oil Palm (Palm Oil)', 'Paddy (Rice)', 'Cotton', 'Chilli', 'Turmeric', 'Sweet Lime (Mosambi / Bathayi)'],
   'tamil nadu': ['Paddy (Rice)', 'Banana', 'Sugarcane', 'Coconut', 'Groundnut (Peanut)', 'Turmeric'],
   karnataka: ['Ragi (Finger Millet)', 'Coffee', 'Areca Nut (Betel Nut)', 'Paddy (Rice)', 'Maize (Corn)', 'Tomato'],
   kerala: ['Coconut', 'Rubber', 'Black Pepper', 'Banana', 'Cardamom (Elaichi)', 'Ginger'],

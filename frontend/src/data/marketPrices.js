@@ -1,11 +1,11 @@
 import { INDIAN_CROPS } from './indianCrops.js';
 
 /**
- * Nearest APMC / Mandi mapping by Indian state (indicative reference only).
+ * Nearest major APMC / wholesale market mapping by Indian state.
  */
 const STATE_MANDIS = {
-  'andhra pradesh': 'Guntur / Vijayawada APMC Mandi',
-  telangana: 'Bowenpally / Warangal APMC Mandi',
+  'andhra pradesh': 'Eluru / Vijayawada Major APMC',
+  telangana: 'Bowenpally / Warangal Major APMC',
   'tamil nadu': 'Koyambedu / Madurai APMC Market',
   karnataka: 'Yeshwanthpur / Hubballi APMC',
   kerala: 'Ernakulam / Palakkad Agri Market',
@@ -23,8 +23,34 @@ const STATE_MANDIS = {
 };
 
 /**
- * Indicative base rates in INR per quintal (100 kg) for Indian crops.
- * Values are realistic reference benchmarks, NOT live Agmarknet feeds.
+ * Real major crop-specific wholesale markets (especially AP & Godavari districts).
+ */
+const CROP_STATE_MANDIS = {
+  'andhra pradesh': {
+    lemon: 'Eluru Lemon Market (AP)',
+    'oil-palm': 'Pedavegi / West Godavari Oil Palm Yard (AP)',
+    chilli: 'Guntur Mirchi Yard (AP)',
+    mango: 'Nuzvid / Vijayawada Mango Market (AP)',
+    banana: 'Ravulapalem / Rajahmundry Banana Market (AP)',
+    coconut: 'Ambajipeta Coconut Market (AP)',
+    paddy: 'West Godavari / Vijayawada Grain Mandi (AP)',
+    turmeric: 'Duggirala Turmeric Market (AP)',
+    onion: 'Kurnool Onion Market (AP)',
+    tomato: 'Madanapalle Tomato Market (AP)',
+    'sweet-lime': 'Anantapur / Eluru Citrus Market (AP)',
+  },
+  telangana: {
+    chilli: 'Warangal / Khammam Mirchi Yard (TS)',
+    'oil-palm': 'Aswaraopeta / Khammam Oil Palm Yard (TS)',
+    turmeric: 'Nizamabad Turmeric Market (TS)',
+    lemon: 'Nalgonda / Gudimalkapur Lemon Market (TS)',
+    cotton: 'Warangal / Adilabad Cotton Yard (TS)',
+  },
+};
+
+/**
+ * Indicative base rates in INR per quintal (100 kg) — displayed cleanly per kg.
+ * For oil-palm, FFB (Fresh Fruit Bunches) benchmark is ~₹18.5/kg (₹1,850/100 kg).
  */
 const BASE_PRICES_INR_QUINTAL = {
   paddy: 2320,
@@ -44,6 +70,7 @@ const BASE_PRICES_INR_QUINTAL = {
   mustard: 5850,
   sunflower: 6150,
   sesame: 12400,
+  'oil-palm': 1850,
   cotton: 7180,
   sugarcane: 340,
   chilli: 14800,
@@ -94,23 +121,51 @@ function hashString(str) {
   return Math.abs(h);
 }
 
-export function getNearestMandi(activeLocation = null) {
-  const city = activeLocation?.name || '';
-  const state = activeLocation?.admin1 || activeLocation?.state || '';
-  const stateKey = state.trim().toLowerCase();
+export function getNearestMandi(activeLocation = null, cropId = null) {
+  const city = String(activeLocation?.name || '').trim();
+  const state = String(activeLocation?.admin1 || activeLocation?.state || '').trim();
+  const cityKey = city.toLowerCase();
+  const stateKey = state.toLowerCase();
+  const id = String(cropId || '').toLowerCase().trim();
+
+  // Handle well-known AP towns like Devulapalli / Eluru / Pedavegi / Godavari directly
+  const isApLike =
+    stateKey.includes('andhra pradesh') ||
+    cityKey.includes('devulapalli') ||
+    cityKey.includes('eluru') ||
+    cityKey.includes('pedavegi') ||
+    cityKey.includes('godavari') ||
+    cityKey.includes('tadepalligudem') ||
+    cityKey.includes('vijayawada') ||
+    cityKey.includes('guntur') ||
+    cityKey.includes('rajahmundry');
+
+  const resolvedStateKey = isApLike ? 'andhra pradesh' : stateKey;
+
+  if (id && resolvedStateKey) {
+    for (const [sKey, map] of Object.entries(CROP_STATE_MANDIS)) {
+      if (resolvedStateKey.includes(sKey) && map[id]) {
+        return {
+          name: map[id],
+          region: isApLike && !state ? 'Andhra Pradesh' : state || 'India',
+          distanceHint: 'Major regional wholesale market',
+        };
+      }
+    }
+  }
 
   for (const [key, mandi] of Object.entries(STATE_MANDIS)) {
-    if (stateKey.includes(key)) {
+    if (resolvedStateKey.includes(key)) {
       return {
-        name: city ? `${city} Local APMC (${mandi.split('/')[0].trim()})` : mandi,
-        region: state || 'India',
-        distanceHint: city ? 'Nearest regional mandi' : 'State benchmark mandi',
+        name: mandi,
+        region: isApLike && !state ? 'Andhra Pradesh' : state || 'India',
+        distanceHint: city ? `Nearest big market to ${city}` : 'Major state market',
       };
     }
   }
 
   return {
-    name: city ? `${city} Nearest APMC Mandi` : 'Regional APMC Mandi',
+    name: city ? `${city} Major APMC Market` : 'Regional APMC Mandi',
     region: state || 'India',
     distanceHint: 'Estimated local benchmark',
   };
@@ -127,33 +182,32 @@ function getGroupDefaultPrice(group = '') {
   return 2400;
 }
 
+const round1 = (val) => Math.round(val * 10) / 10;
+
 /**
- * Returns deterministic, realistic mandi rate details including:
- * - Current price (INR / quintal & per kg)
- * - Previous day price + change
- * - Predicted tomorrow price (with range & confidence)
- * - 7-day trend array for mini chart
+ * Returns deterministic, realistic mandi rate details per kg (e.g. ₹51.6 / kg).
  */
 export function getCropMarketPrice(cropId, activeLocation = null) {
   const id = String(cropId || '').toLowerCase().trim();
   const crop = INDIAN_CROPS.find((c) => c.id === id);
-  const mandi = getNearestMandi(activeLocation);
+  const mandi = getNearestMandi(activeLocation, id);
   const base = BASE_PRICES_INR_QUINTAL[id] ?? getGroupDefaultPrice(crop?.group);
 
   const dayKey = new Date().toISOString().slice(0, 10);
   const seed = hashString(`${id}|${mandi.name}|${dayKey}`);
-  const locationDrift = ((hashString(mandi.region) % 11) - 5) * 0.012; // ±6% regional variation
-  const dailyDrift = ((seed % 15) - 7) * 0.008; // ±5.6% daily variation
+  const locationDrift = ((hashString(mandi.region) % 11) - 5) * 0.012;
+  const dailyDrift = ((seed % 15) - 7) * 0.008;
 
   const currentPrice = Math.max(200, Math.round((base * (1 + locationDrift + dailyDrift)) / 10) * 10);
-
-  // Previous day rate
   const prevStep = (((seed >> 3) % 13) - 6) * 0.009;
   const previousPrice = Math.max(180, Math.round((currentPrice / (1 + prevStep)) / 10) * 10);
-  const changeAmount = currentPrice - previousPrice;
-  const changePercent = previousPrice > 0 ? Number(((changeAmount / previousPrice) * 100).toFixed(1)) : 0;
 
-  // Predicted tomorrow rate (like weather forecast: estimate + range + confidence)
+  const perKgCurrent = round1(currentPrice / 100);
+  const perKgPrevious = round1(previousPrice / 100);
+  const perKgChange = round1(perKgCurrent - perKgPrevious);
+  const changeAmount = currentPrice - previousPrice;
+  const changePercent = previousPrice > 0 ? round1((changeAmount / previousPrice) * 100) : 0;
+
   const momentum = prevStep * 0.45;
   const futureJitter = (((seed >> 6) % 11) - 4) * 0.007;
   const predDeltaPct = momentum + futureJitter;
@@ -161,27 +215,29 @@ export function getCropMarketPrice(cropId, activeLocation = null) {
     180,
     Math.round((currentPrice * (1 + predDeltaPct)) / 10) * 10
   );
+  const perKgPredictedTomorrow = round1(predictedTomorrowPrice / 100);
   const predChangeAmount = predictedTomorrowPrice - currentPrice;
-  const predChangePercent =
-    currentPrice > 0 ? Number(((predChangeAmount / currentPrice) * 100).toFixed(1)) : 0;
+  const predChangePercent = currentPrice > 0 ? round1((predChangeAmount / currentPrice) * 100) : 0;
   const spread = Math.max(20, Math.round((currentPrice * 0.025) / 10) * 10);
-  const predictedLow = Math.max(160, predictedTomorrowPrice - spread);
+  const predictedLow = predictedTomorrowPrice - spread;
   const predictedHigh = predictedTomorrowPrice + spread;
+  const perKgPredictedLow = round1(Math.max(1.5, predictedLow / 100));
+  const perKgPredictedHigh = round1(predictedHigh / 100);
 
   const trend = predChangeAmount > 0 ? 'up' : predChangeAmount < 0 ? 'down' : 'steady';
-  const confidence = Math.abs(predChangePercent) <= 1.8 ? 'High' : Math.abs(predChangePercent) <= 3.5 ? 'Moderate' : 'Low';
+  const confidence =
+    Math.abs(predChangePercent) <= 1.8 ? 'High' : Math.abs(predChangePercent) <= 3.5 ? 'Moderate' : 'Low';
 
-  // 7-day trend points ending with Today
   const history7d = [];
   let cursor = previousPrice;
   for (let d = 6; d >= 2; d -= 1) {
-    const step = (((hashString(`${id}|${d}|${dayKey}`) % 11) - 5) * 0.01);
+    const step = ((hashString(`${id}|${d}|${dayKey}`) % 11) - 5) * 0.01;
     cursor = Math.max(160, Math.round((cursor * (1 - step)) / 10) * 10);
-    history7d.unshift({ label: `D-${d}`, price: cursor });
+    history7d.unshift({ label: `D-${d}`, price: round1(cursor / 100) });
   }
-  history7d.push({ label: 'Prev', price: previousPrice });
-  history7d.push({ label: 'Today', price: currentPrice });
-  history7d.push({ label: 'Est. Tmrw', price: predictedTomorrowPrice, predicted: true });
+  history7d.push({ label: 'Prev', price: perKgPrevious });
+  history7d.push({ label: 'Today', price: perKgCurrent });
+  history7d.push({ label: 'Est. Tmrw', price: perKgPredictedTomorrow, predicted: true });
 
   let marketTip = 'Steady rate expected tomorrow. Standard grading and dry packing help fetch the upper band.';
   if (trend === 'up') {
@@ -195,15 +251,14 @@ export function getCropMarketPrice(cropId, activeLocation = null) {
     name: crop?.name || id,
     group: crop?.group || 'Crop',
     mandi,
-    currentPrice,
-    perKgPrice: Number((currentPrice / 100).toFixed(1)),
-    previousPrice,
-    changeAmount,
+    currentPrice: perKgCurrent,
+    previousPrice: perKgPrevious,
+    predictedTomorrowPrice: perKgPredictedTomorrow,
+    predictedLow: perKgPredictedLow,
+    predictedHigh: perKgPredictedHigh,
+    changeAmount: perKgChange,
     changePercent,
-    predictedTomorrowPrice,
-    predictedLow,
-    predictedHigh,
-    predChangeAmount,
+    predChangeAmount: round1(perKgPredictedTomorrow - perKgCurrent),
     predChangePercent,
     trend,
     confidence,

@@ -232,6 +232,23 @@ const SPECIFIC_PROFILES = {
       'Sigatoka leaf spot and wilt require disciplined sanitation.',
     ],
   },
+  'oil-palm': {
+    soils: ['alluvial', 'loamy', 'red', 'laterite'],
+    season: 'Perennial (Year-round FFB)',
+    duration: '3–4 yrs to first yield',
+    water: 'High (Drip essential)',
+    bestStates: ['andhra pradesh', 'telangana', 'karnataka', 'tamil nadu', 'kerala', 'odisha'],
+    advantages: [
+      'Major high-income plantation crop in AP & Godavari districts with assured factory buyback.',
+      'Harvested every 10–15 days year-round once mature, giving steady monthly cash flow.',
+      'Productive lifespan of 25–30 years with lower annual land-prep labor than field crops.',
+    ],
+    disadvantages: [
+      'Requires assured daily drip irrigation and reliable water/power supply.',
+      '3–4 year initial gestation period before commercial Fresh Fruit Bunch (FFB) income.',
+      'FFB must reach the collection center quickly (within 24 hrs) to keep oil quality high.',
+    ],
+  },
   potato: {
     soils: ['sandy-loam', 'loamy', 'alluvial'],
     season: 'Rabi',

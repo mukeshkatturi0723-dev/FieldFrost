@@ -3,6 +3,7 @@ import { AlertCircle, Eye, EyeOff, Loader2, ShieldCheck, Sprout } from 'lucide-r
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import AppTutorialModal from '../components/AppTutorialModal.jsx';
 
 export default function Login({ onSwitchView }) {
   const { login, authLoading, isCognitoConfigured, authConfigStatus } = useAuth();
@@ -15,6 +16,7 @@ export default function Login({ onSwitchView }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   const configErrorMessage = !isCognitoConfigured
     ? authConfigStatus?.error ||
@@ -108,7 +110,16 @@ export default function Login({ onSwitchView }) {
               </div>
               <span className="text-base font-semibold text-ink">FieldFrost</span>
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTutorialOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-subtle bg-[var(--ff-surface)] px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:border-[#2f855a] hover:text-[#163a2b] dark:hover:text-[#7ee2a8] cursor-pointer"
+                aria-label="How FieldFrost works"
+              >
+                <AlertCircle className="h-4 w-4" />
+                <span>How it works</span>
+              </button>
               <ThemeToggle />
             </div>
           </div>
@@ -248,6 +259,7 @@ export default function Login({ onSwitchView }) {
           </div>
         </div>
       </div>
+      <AppTutorialModal open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </div>
   );
 }

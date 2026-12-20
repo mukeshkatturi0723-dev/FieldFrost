@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Bell,
   Globe,
   HeartHandshake,
@@ -16,6 +17,7 @@ import {
   Thermometer,
   User,
 } from 'lucide-react';
+import AppTutorialModal from './AppTutorialModal.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 
@@ -37,6 +39,7 @@ export default function Header({
     useLanguage();
   const { isDark, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -86,7 +89,18 @@ export default function Header({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        {/* Notification bell */}
+        {/* About / App Tutorial (!) button */}
+        <button
+          type="button"
+          onClick={() => setTutorialOpen(true)}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-subtle bg-[var(--ff-surface)] text-ink-secondary hover:bg-[var(--ff-surface-muted)] hover:text-[#163a2b] dark:hover:text-[#7ee2a8] cursor-pointer"
+          aria-label="App guide and tutorial"
+          title="How to use FieldFrost"
+        >
+          <AlertCircle className="h-4.5 w-4.5" />
+        </button>
+
+        {/* Notification bell (Alerts) */}
         <button
           type="button"
           onClick={() => onNavigate('alerts')}
@@ -224,6 +238,8 @@ export default function Header({
           )}
         </div>
       </div>
+
+      <AppTutorialModal open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </header>
   );
 }
