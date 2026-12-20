@@ -15,6 +15,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import CropIntelligence from './pages/CropIntelligence.jsx';
 import WeatherForecast from './pages/WeatherForecast.jsx';
 import Alerts from './pages/Alerts.jsx';
+import MarketPrices from './pages/MarketPrices.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import FamilyGuardian from './pages/FamilyGuardian.jsx';
 import Reports from './pages/Reports.jsx';
@@ -353,6 +354,17 @@ function FieldFrostShell() {
           <Loader2 className="h-7 w-7 animate-spin text-[#2f855a]" />
           <span>Loading live weather for {activeLocation.name}…</span>
         </div>
+      );
+    }
+
+    if (activeTab === 'market') {
+      return (
+        <MarketPrices
+          fields={fields}
+          activeLocation={activeLocation}
+          unreadAlertsCount={unreadCount}
+          onOpenAlerts={() => handleNavigate('alerts')}
+        />
       );
     }
 

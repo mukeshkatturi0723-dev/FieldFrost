@@ -21,6 +21,7 @@ import {
   Wind,
 } from 'lucide-react';
 import CropSelector from '../components/CropSelector.jsx';
+import CropSoilAdvisor from '../components/CropSoilAdvisor.jsx';
 import DiseaseCard from '../components/DiseaseCard.jsx';
 import FarmActionCards from '../components/FarmActionCards.jsx';
 import FieldPrioritySummary from '../components/FieldPrioritySummary.jsx';
@@ -164,6 +165,33 @@ export default function Dashboard({
   const suggestedCrops = getCropSuggestions(weather, activeLocation);
   const recentAlerts = (alerts || []).slice(0, 3);
   const unreadAlerts = (alerts || []).filter((a) => !a.read && !a.acknowledged).length;
+
+  // Build unique added field crop list so Home shows added fields' disease details first.
+  const addedFieldCrops = [];
+  const seenFieldCropIds = new Set();
+  for (const field of savedFields) {
+    const id = String(field?.cropId || field?.crop || '').toLowerCase().trim();
+    if (!id || seenFieldCropIds.has(id)) continue;
+    seenFieldCropIds.add(id);
+    const catalog = INDIAN_CROPS.find((c) => c.id === id);
+    const core = crops.find((c) => c.id === id);
+    addedFieldCrops.push({
+      id,
+      name: catalog?.name || core?.name || field?.crop || id,
+    });
+  }
+
+  const effectiveDiseaseCropId = hasChosenCrop
+    ? activeCropId
+    : addedFieldCrops[0]?.id || activeCropId;
+  const effectiveDisease = getDiseaseInfo(effectiveDiseaseCropId);
+  const effectiveCatalogCrop = INDIAN_CROPS.find((c) => c.id === effectiveDiseaseCropId);
+  const effectiveCoreCrop = crops.find((c) => c.id === effectiveDiseaseCropId);
+  const effectiveDiseaseCropName =
+    effectiveCoreCrop?.name ||
+    effectiveCatalogCrop?.name ||
+    t(`cropNames.${effectiveDiseaseCropId}`) ||
+    effectiveDiseaseCropId;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -450,45 +478,85 @@ export default function Dashboard({
         />
       )}
 
-      {/* 5. Choose Your Crop -> ONLY after choosing, reveal Disease / Photo Upload */}
-      <CropSelector
-        crops={crops}
-        selectedCropId={selectedCrop?.id}
-        onSelectCrop={(id) => {
-          onSelectCrop(id);
-          setHasChosenCrop(true);
-        }}
-      />
+      {/* 5. Disease & Monitoring: Mainly Added Field Crops first, Explore More Crops below */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-ink sm:text-lg">
+              {language === 'te'
+                ? 'మీ పొలాల పంట తెగుళ్ళు & నివారణ'
+                : 'Disease & Monitoring for Your Fields'}
+            </h2>
+            <p className="text-xs text-ink-secondary">
+              {addedFieldCrops.length > 0
+                ? 'Showing disease & precaution details for your added field crops first.'
+                : 'Add a field or choose a crop below to view common diseases and precautions.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('crops')}
+            className="btn-primary text-xs"
+          >
+            <Camera className="h-4 w-4" />
+            Upload Leaf Photo for {effectiveDiseaseCropName}
+          </button>
+        </div>
 
-      {hasChosenCrop ? (
-        <div className="space-y-4">
+        {addedFieldCrops.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {addedFieldCrops.map((fc) => {
+              const active = effectiveDiseaseCropId === fc.id;
+              return (
+                <button
+                  key={fc.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectCrop(fc.id);
+                    setHasChosenCrop(true);
+                  }}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? 'border-[#163a2b] bg-[#163a2b] text-white dark:border-[#7ee2a8] dark:bg-[#2f855a]'
+                      : 'border-[#b7dcc6] bg-[#f2f9f5] text-[#163a2b] hover:bg-[#e6f3ec] dark:border-[#2a543e] dark:bg-[#1a3326] dark:text-[#cde0d6]'
+                  }`}
+                >
+                  {fc.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {(addedFieldCrops.length > 0 || hasChosenCrop) && (
+          <DiseaseCard disease={effectiveDisease} cropName={effectiveDiseaseCropName} />
+        )}
+
+        {/* Explore More Crops below */}
+        <div className="space-y-2.5 pt-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            {language === 'te' ? 'మరిన్ని పంటలను చూడండి' : 'Explore More Crops'}
+          </p>
+          <CropSelector
+            crops={crops}
+            selectedCropId={selectedCrop?.id}
+            onSelectCrop={(id) => {
+              onSelectCrop(id);
+              setHasChosenCrop(true);
+            }}
+          />
           <div className="flex justify-end">
             <button
               type="button"
               onClick={() => onNavigate('crops')}
-              className="btn-primary text-xs"
+              className="btn-secondary text-xs"
             >
-              <Camera className="h-4 w-4" />
-              Upload Leaf Photo for {cropName}
+              <Camera className="h-4 w-4 text-[#2f855a]" />
+              Explore All {INDIAN_CROPS.length}+ Crops in Disease Intelligence
             </button>
           </div>
-          <DiseaseCard disease={selectedDisease} cropName={cropName} />
         </div>
-      ) : (
-        <div className="card-surface flex flex-col items-center justify-between gap-3 p-5 text-center sm:flex-row sm:text-left">
-          <p className="text-sm text-ink-secondary">
-            Select a crop above to view common diseases, home remedies, and upload a leaf photo.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('crops')}
-            className="btn-secondary shrink-0 text-xs"
-          >
-            <Camera className="h-4 w-4 text-[#2f855a]" />
-            Open Disease Intelligence
-          </button>
-        </div>
-      )}
+      </section>
 
       {/* 6. Suggested Crops for Your Area */}
       <section className="card-surface p-5">
@@ -538,6 +606,11 @@ export default function Dashboard({
           </div>
         </div>
       </section>
+      {/* 8. Location, Soil Type & Multi-Crop Starter Advisor */}
+      <CropSoilAdvisor
+        activeLocation={activeLocation}
+        defaultCropIds={addedFieldCrops.map((fc) => fc.id)}
+      />
     </div>
   );
 }

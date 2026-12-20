@@ -1,4 +1,4 @@
-import { Bell, CloudSun, Home, Leaf, MapPin } from 'lucide-react';
+import { CloudSun, Home, IndianRupee, Leaf, MapPin } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function BottomNav({ activeTab, onSelectTab, unreadCount = 0 }) {
@@ -9,7 +9,7 @@ export default function BottomNav({ activeTab, onSelectTab, unreadCount = 0 }) {
     { id: 'dashboard', label: isTe ? 'హోమ్' : 'Home', icon: Home },
     { id: 'weather', label: isTe ? 'వాతావరణం' : 'Weather', icon: CloudSun },
     { id: 'crops', label: isTe ? 'తెగుళ్ళు' : 'Diseases', icon: Leaf },
-    { id: 'alerts', label: isTe ? 'అలర్ట్స్' : 'Alerts', icon: Bell, badge: unreadCount },
+    { id: 'market', label: isTe ? 'ధరలు' : 'Prices', icon: IndianRupee },
     { id: 'fields', label: isTe ? 'పొలాలు' : 'Fields', icon: MapPin },
   ];
 

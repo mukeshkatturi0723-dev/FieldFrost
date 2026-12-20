@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Stethoscope, X } from 'lucide-react';
+import { Camera, Search, Stethoscope, X } from 'lucide-react';
 import CropSelector from '../components/CropSelector.jsx';
 import DiseaseCard from '../components/DiseaseCard.jsx';
 import AdvisoryPanel from '../components/AdvisoryPanel.jsx';
@@ -17,6 +17,7 @@ export default function CropIntelligence({
   const isTe = language === 'te';
   const [leafPreview, setLeafPreview] = useState(null);
   const [overrideCropId, setOverrideCropId] = useState(null);
+  const [exploreQuery, setExploreQuery] = useState('');
 
   const handleLeafUpload = (e) => {
     const file = e.target.files?.[0];
@@ -44,7 +45,8 @@ export default function CropIntelligence({
     });
   }
 
-  const activeCropId = overrideCropId || selectedCropId || crops[0]?.id;
+  // Default to the first added field crop when available (never silently default to Paddy if fields exist).
+  const activeCropId = overrideCropId || addedFieldCrops[0]?.id || selectedCropId || crops[0]?.id;
   const selectedCrop = crops.find((c) => c.id === activeCropId) || null;
   const catalogCrop = INDIAN_CROPS.find((c) => c.id === activeCropId) || null;
   const activeCropName = selectedCrop
@@ -56,18 +58,21 @@ export default function CropIntelligence({
   const refDisease = getDiseaseInfo(activeCropId);
 
   const handleSelectCoreCrop = (id) => {
-    setOverrideCropId(null);
+    setOverrideCropId(id);
     onSelectCrop(id);
   };
 
   const handleSelectFieldCrop = (id) => {
+    setOverrideCropId(id);
     if (crops.some((c) => c.id === id)) {
-      setOverrideCropId(null);
       onSelectCrop(id);
-    } else {
-      setOverrideCropId(id);
     }
   };
+
+  const q = exploreQuery.trim().toLowerCase();
+  const otherExploreCrops = INDIAN_CROPS.filter(
+    (c) => !crops.some((core) => core.id === c.id) && !seenCropIds.has(c.id)
+  ).filter((c) => !q || c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -145,11 +150,11 @@ export default function CropIntelligence({
         )}
       </section>
 
-      {/* Added field crops quick selector */}
+      {/* 1. Primary: Your Added Field Crops */}
       {addedFieldCrops.length > 0 && (
-        <section className="rounded-2xl border border-[#d6e4dc] bg-white p-4 shadow-sm">
-          <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[#4f6f60]">
-            {isTe ? 'మీరు జతచేసిన పొలాల పంటలు' : 'Your Added Field Crops'}
+        <section className="rounded-2xl border border-[#b7dcc6] bg-[#f2f9f5] p-4 shadow-sm dark:border-[#2a543e] dark:bg-[#14291e]">
+          <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[#163a2b] dark:text-[#7ee2a8]">
+            {isTe ? 'మీరు జతచేసిన పొలాల పంటలు (ప్రధాన వివరాలు)' : 'Your Added Field Crops (Primary)'}
           </p>
           <div className="flex flex-wrap gap-2">
             {addedFieldCrops.map((crop) => {
@@ -161,8 +166,8 @@ export default function CropIntelligence({
                   onClick={() => handleSelectFieldCrop(crop.id)}
                   className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition cursor-pointer ${
                     isActive
-                      ? 'border-[#163a2b] bg-[#163a2b] text-white'
-                      : 'border-[#c5d9ce] bg-[#f4f9f6] text-[#163a2b] hover:bg-[#e6f3ec]'
+                      ? 'border-[#163a2b] bg-[#163a2b] text-white dark:border-[#7ee2a8] dark:bg-[#2f855a]'
+                      : 'border-[#c5d9ce] bg-white text-[#163a2b] hover:bg-[#e6f3ec] dark:border-[#2a543e] dark:bg-[#1a3326] dark:text-[#cde0d6]'
                   }`}
                 >
                   {isTe ? crop.nameTe : crop.name}
@@ -173,21 +178,66 @@ export default function CropIntelligence({
         </section>
       )}
 
-      {/* Crop selector */}
-      <CropSelector
-        crops={crops}
-        selectedCropId={selectedCrop?.id}
-        onSelectCrop={handleSelectCoreCrop}
-      />
-
       {/* Selected crop disease photo + home remedy + medicine reference */}
       <DiseaseCard
         disease={refDisease}
         cropName={activeCropName}
       />
 
-      {/* Monitoring prompts */}
+      {/* Monitoring prompts (for core weather-evaluated crops) */}
       {selectedCrop && <AdvisoryPanel crop={selectedCrop} />}
+
+      {/* 2. Explore More Crops (Paddy, Maize, Wheat, Chilli & Other Indian Crops) */}
+      <section className="space-y-4 border-t border-subtle pt-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-ink sm:text-lg">
+              {isTe ? 'మరిన్ని పంటలను చూడండి' : 'Explore More Crops'}
+            </h2>
+            <p className="text-xs text-ink-secondary">
+              {isTe
+                ? 'వరి, మొక్కజొన్న, గోధుమ, మిరప లేదా ఇతర భారతీయ పంటలను ఎంచుకుని తెగుళ్ళ వివరాలు చూడండి.'
+                : 'Select Paddy, Maize, Wheat, Chilli, or any other crop below to view its disease & precaution guide.'}
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <input
+              type="text"
+              value={exploreQuery}
+              onChange={(e) => setExploreQuery(e.target.value)}
+              placeholder={isTe ? 'ఇతర పంట వెతకండి…' : 'Search other crops…'}
+              className="w-full rounded-xl border border-subtle bg-[var(--ff-surface)] py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-[#2f855a] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <CropSelector
+          crops={crops}
+          selectedCropId={selectedCrop?.id}
+          onSelectCrop={handleSelectCoreCrop}
+        />
+
+        <div className="flex flex-wrap gap-2">
+          {otherExploreCrops.slice(0, exploreQuery.trim() ? 30 : 16).map((crop) => {
+            const isActive = activeCropId === crop.id;
+            return (
+              <button
+                key={crop.id}
+                type="button"
+                onClick={() => handleSelectFieldCrop(crop.id)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  isActive
+                    ? 'border-[#163a2b] bg-[#163a2b] text-white dark:border-[#7ee2a8] dark:bg-[#2f855a]'
+                    : 'border-subtle bg-[var(--ff-surface)] text-ink-secondary hover:border-[#2f855a] hover:text-ink'
+                }`}
+              >
+                {crop.name}
+              </button>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Bell, CloudSun, Home, Leaf, MapPin, ShieldCheck, Sprout } from 'lucide-react';
+import { CloudSun, Home, IndianRupee, Leaf, MapPin, ShieldCheck, Sprout } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 /**
@@ -14,7 +14,7 @@ export default function Sidebar({ activeTab, onSelectTab, unreadCount = 0, isAdm
     { id: 'dashboard', label: isTe ? 'హోమ్' : 'Home', icon: Home },
     { id: 'weather', label: isTe ? 'వాతావరణం' : 'Weather', icon: CloudSun },
     { id: 'crops', label: isTe ? 'తెగుళ్ళ సమాచారం' : 'Disease Intelligence', icon: Leaf },
-    { id: 'alerts', label: isTe ? 'హెచ్చరికలు' : 'Alerts', icon: Bell, badge: unreadCount },
+    { id: 'market', label: isTe ? 'మార్కెట్ ధరలు' : 'Market Prices', icon: IndianRupee },
     { id: 'fields', label: isTe ? 'నా పొలాలు' : 'My Fields', icon: MapPin },
     ...(isAdmin
       ? [{ id: 'admin', label: isTe ? 'అడ్మిన్' : 'Administration', icon: ShieldCheck }]
