@@ -2,6 +2,12 @@ import paddyBlastImg from '../assets/diseases/paddy-blast.jpg';
 import maizeBlightImg from '../assets/diseases/maize-blight.jpg';
 import wheatRustImg from '../assets/diseases/wheat-rust.jpg';
 import chilliCurlImg from '../assets/diseases/chilli-curl.jpg';
+import oilPalmImg from '../assets/crops/oil-palm.jpg';
+import lemonImg from '../assets/crops/lemon.jpg';
+import cottonImg from '../assets/crops/cotton.jpg';
+import tomatoImg from '../assets/crops/tomato.jpg';
+import mangoImg from '../assets/crops/mango.jpg';
+import bananaImg from '../assets/crops/banana.jpg';
 import { INDIAN_CROPS } from './indianCrops.js';
 
 /**
@@ -70,8 +76,9 @@ export const CROP_DISEASES = {
     cropId: 'lemon',
     nameEn: 'Citrus Canker & Leaf Miner',
     nameTe: 'నిమ్మ గజ్జి (క్యాంకర్) & ఆకు తొలుచు పురుగు',
-    image: null,
-    alt: 'Citrus lemon disease and precaution guide',
+    image: lemonImg,
+    isCropPhoto: true,
+    alt: 'Fresh Indian acid lemons growing on leafy citrus branches',
     symptomsEn: 'Raised brown corky spots with yellow halos on leaves, twigs, and fruit (canker), or silvery winding tunnels inside tender young leaves (leaf miner).',
     symptomsTe: 'ఆకులు, కొమ్మలు, కాయలపై పసుపు అంచులతో గోధుమ రంగు గజ్జి మచ్చలు లేదా లేత ఆకులలో వెండి రంగు వంకర గీతలు కనిపిస్తాయి.',
     homeRemedyEn: 'Prune and burn infected twigs before monsoon, sterilize pruning shears, maintain basin drainage (avoid waterlogging around the trunk), and spray neem oil (3–5 ml/L) on new flushes in the evening to deter leaf miners.',
@@ -112,8 +119,9 @@ export const CROP_DISEASES = {
     cropId: 'cotton',
     nameEn: 'Pink Bollworm & Sucking Pests',
     nameTe: 'పత్తి గులాబీ రంగు పురుగు & రసం పీల్చే పురుగులు',
-    image: null,
-    alt: 'Cotton crop pest and precaution guide',
+    image: cottonImg,
+    isCropPhoto: true,
+    alt: 'Blooming white cotton bolls on healthy plants in an Indian field',
     symptomsEn: 'Rosette-shaped flowers, tiny entry holes in bolls, or curling/yellowing leaves from aphids, jassids, and whiteflies.',
     symptomsTe: 'గులాబీ ఆకారంలో పూలు ముడుచుకోవడం, కాయలపై చిన్న రంధ్రాలు లేదా పేనుబంక వల్ల ఆకులు పసుపుగా మారడం కనిపిస్తుంది.',
     homeRemedyEn: 'Install pheromone traps (5/acre) and yellow sticky traps early, pick and destroy rosette flowers, grow border trap crops like marigold, and spray neem seed kernel extract (5%) as a preventive.',
@@ -126,8 +134,9 @@ export const CROP_DISEASES = {
     cropId: 'tomato',
     nameEn: 'Early & Late Blight',
     nameTe: 'టమాటా ఆకు మచ్చ & ఎండు తెగులు',
-    image: null,
-    alt: 'Tomato blight disease and precaution guide',
+    image: tomatoImg,
+    isCropPhoto: true,
+    alt: 'Ripe red and green tomatoes growing on staked plants in an Indian field',
     symptomsEn: 'Dark brown concentric ring spots on lower leaves (early blight) or water-soaked dark patches spreading fast in cool humid weather (late blight).',
     symptomsTe: 'కింది ఆకులపై గోధుమ రంగు వలయాకార మచ్చలు లేదా చల్లని, తేమ వాతావరణంలో వేగంగా వ్యాపించే నల్లని మచ్చలు కనిపిస్తాయి.',
     homeRemedyEn: 'Stake plants for airflow, water at the base (avoid wetting leaves in the evening), remove affected lower leaves immediately, mulch soil to stop splash-back, and spray neem oil (3 ml/L) preventively.',
@@ -140,8 +149,9 @@ export const CROP_DISEASES = {
     cropId: 'mango',
     nameEn: 'Powdery Mildew & Anthracnose',
     nameTe: 'మామిడి బూడిద తెగులు & నల్ల మచ్చ తెగులు',
-    image: null,
-    alt: 'Mango disease and precaution guide',
+    image: mangoImg,
+    isCropPhoto: true,
+    alt: 'Ripe golden mangoes hanging on green leafy branches in an Indian orchard',
     symptomsEn: 'White powdery coating on flower panicles and young fruits (mildew), or dark sunken black spots on blossoms, leaves, and ripening fruit (anthracnose).',
     symptomsTe: 'పూత, పిందెలపై తెల్లని బూడిద వంటి పొర లేదా ఆకులు, కాయలపై నల్లని గుంట మచ్చలు కనిపిస్తాయి.',
     homeRemedyEn: 'Prune overcrowded inner branches after harvest for sunlight and airflow, clear fallen diseased leaves/fruits from the orchard floor, and avoid overhead irrigation during flowering.',
@@ -154,8 +164,9 @@ export const CROP_DISEASES = {
     cropId: 'banana',
     nameEn: 'Sigatoka Leaf Spot & Wilt',
     nameTe: 'అరటి ఆకు మచ్చ & ఎండు తెగులు',
-    image: null,
-    alt: 'Banana disease and precaution guide',
+    image: bananaImg,
+    isCropPhoto: true,
+    alt: 'Lush green banana bunch growing on a banana plant in an Indian farm',
     symptomsEn: 'Narrow yellow-brown streaks turning into grey-centered oval spots along leaf margins (Sigatoka), or yellowing/collapse of older leaves (Panama wilt).',
     symptomsTe: 'ఆకులపై పసుపు-గోధుమ చారలు వచ్చి బూడిద మచ్చలుగా మారడం లేదా పాత ఆకులు పసుపు రంగులోకి మారి వాలిపోవడం కనిపిస్తుంది.',
     homeRemedyEn: 'Use tissue-culture disease-free suckers, maintain proper drainage to prevent root rot, trim and remove severely spotted leaves, and enrich soil with Trichoderma-treated compost.',
@@ -196,8 +207,9 @@ export const CROP_DISEASES = {
     cropId: 'oil-palm',
     nameEn: 'Basal Stem Rot & Rhinoceros Beetle',
     nameTe: 'ఆయిల్ పామ్ కాండం కుళ్లు & ఖడ్గమృగ పురుగు',
-    image: null,
-    alt: 'Oil palm disease and precaution guide',
+    image: oilPalmImg,
+    isCropPhoto: true,
+    alt: 'Indian Oil Palm plantation with lush green fronds and ripe fresh fruit bunch',
     symptomsEn: 'Drooping lower fronds and pale unopened spears (basal stem rot), or V-shaped notched cuts on young unfolded leaves with chewed fiber at the crown (rhinoceros beetle).',
     symptomsTe: 'కింది ఆకులు వాలిపోవడం, మొవ్వు తెరుచుకోకపోవడం లేదా లేత ఆకులపై V-ఆకారపు కోతలు కనిపించడం జరుగుతుంది.',
     homeRemedyEn: 'Maintain clean basin drainage (no standing water), remove dead rotting logs nearby where beetles breed, set pheromone traps (1/2 ha), apply Trichoderma-enriched neem cake around the root zone, and inspect crowns monthly.',

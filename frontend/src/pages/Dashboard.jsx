@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  Bell,
   Camera,
   Cloud,
   CloudDrizzle,
@@ -12,10 +11,7 @@ import {
   HeartHandshake,
   MapPin,
   Mic,
-  Phone,
   RefreshCw,
-  ShieldCheck,
-  Smartphone,
   Sprout,
   Sun,
   Wind,
@@ -235,171 +231,29 @@ export default function Dashboard({
         </button>
       </div>
 
-      {/* Account Summary Strip (reflects real backend counts in LIVE mode) */}
-      <section className="space-y-3">
-        {isLiveBackend && liveStatsError && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300"
-          >
-            <span className="flex items-center gap-2 font-medium">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {liveStatsError}
-            </span>
-            {onRetryLiveStats && (
-              <button
-                type="button"
-                onClick={onRetryLiveStats}
-                className="font-semibold underline hover:no-underline cursor-pointer"
-              >
-                Retry
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="grid grid-cols-3 gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('fields')}
-            title={
-              isLiveBackend && summaryHasMore?.fields
-                ? 'Showing count from the first 50 loaded records'
-                : undefined
-            }
-            className="card-surface p-3.5 text-left transition-colors hover:border-[#2f855a] cursor-pointer"
-          >
-            <p className="text-[11px] font-medium text-ink-muted">My Fields</p>
-            <p className="mt-1 text-xl font-semibold text-ink">
-              {isLiveBackend && liveStatsLoading
-                ? '—'
-                : isLiveBackend && liveStatsError
-                ? '!'
-                : `${savedFields.length}${isLiveBackend && summaryHasMore?.fields ? '+' : ''}`}
-            </p>
-            {isLiveBackend && summaryHasMore?.fields && !liveStatsLoading && !liveStatsError && (
-              <p className="mt-0.5 text-[10px] text-ink-muted">First 50 loaded</p>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('family')}
-            title={
-              isLiveBackend && summaryHasMore?.farmers
-                ? 'Showing count from the first 50 loaded records'
-                : undefined
-            }
-            className="card-surface p-3.5 text-left transition-colors hover:border-[#2f855a] cursor-pointer"
-          >
-            <p className="text-[11px] font-medium text-ink-muted">Family Farmers</p>
-            <p className="mt-1 text-xl font-semibold text-ink">
-              {isLiveBackend && liveStatsLoading
-                ? '—'
-                : isLiveBackend && liveStatsError
-                ? '!'
-                : `${farmers.length}${isLiveBackend && summaryHasMore?.farmers ? '+' : ''}`}
-            </p>
-            {isLiveBackend && summaryHasMore?.farmers && !liveStatsLoading && !liveStatsError && (
-              <p className="mt-0.5 text-[10px] text-ink-muted">First 50 loaded</p>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('alerts')}
-            title={
-              isLiveBackend && summaryHasMore?.alerts
-                ? 'Showing unread count from the first 50 loaded alerts'
-                : undefined
-            }
-            className="card-surface p-3.5 text-left transition-colors hover:border-[#2f855a] cursor-pointer"
-          >
-            <p className="text-[11px] font-medium text-ink-muted">Unread Alerts</p>
-            <p className="mt-1 text-xl font-semibold text-ink">
-              {isLiveBackend && liveStatsLoading
-                ? '—'
-                : isLiveBackend && liveStatsError
-                ? '!'
-                : `${unreadAlerts}${isLiveBackend && summaryHasMore?.alerts ? '+' : ''}`}
-            </p>
-            {isLiveBackend && summaryHasMore?.alerts && !liveStatsLoading && !liveStatsError && (
-              <p className="mt-0.5 text-[10px] text-ink-muted">First 50 loaded</p>
-            )}
-          </button>
+      {/* Compact live error notice (only shown on real backend error) */}
+      {isLiveBackend && liveStatsError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {liveStatsError}
+          </span>
+          {onRetryLiveStats && (
+            <button
+              type="button"
+              onClick={onRetryLiveStats}
+              className="font-semibold underline hover:no-underline cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
         </div>
+      )}
 
-        {recentAlerts.length > 0 && (
-          <div className="card-surface p-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <Bell className="h-3.5 w-3.5 text-[#2f855a]" />
-                Recent Alerts
-              </p>
-              <button
-                type="button"
-                onClick={() => onNavigate('alerts')}
-                className="text-xs font-semibold text-[#163a2b] hover:underline dark:text-[#6ed497] cursor-pointer"
-              >
-                View all
-              </button>
-            </div>
-            <ul className="mt-2.5 divide-y divide-[var(--ff-border)] text-xs">
-              {recentAlerts.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-2 py-2">
-                  <span className="truncate font-medium text-ink">{a.title || a.message || 'Alert'}</span>
-                  <span className="shrink-0 text-[10px] font-semibold uppercase text-ink-muted">
-                    {a.acknowledged ? 'Ack' : a.severity || 'Info'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      {/* Daily Morning Briefing (Greeting + Field Prices + Wait/Sell Advice + Alert + Climate + Speaker/Call Preview) */}
-      <DailyMorningBriefing
-        user={user}
-        activeLocation={activeLocation}
-        fields={savedFields}
-        alerts={alerts}
-        weather={weather}
-      />
-
-      {/* 1. Family Guardian Banner (Translated into all 6 languages) */}
-      <section className="overflow-hidden rounded-2xl bg-[#163a2b] p-5 text-white shadow-sm sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15">
-              <HeartHandshake className="h-6 w-6 text-[#7ee2a8]" />
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#b9d4c6]">
-                {copy.tag}
-              </p>
-              <h2 className="mt-0.5 text-lg font-semibold">
-                {farmers.length > 0
-                  ? `${farmers[0].relationship}'s Farm · ${farmers[0].fullName}`
-                  : copy.title}
-              </h2>
-              <p className="mt-0.5 text-xs text-[#cde0d6]">
-                {farmers.length > 0
-                  ? `${farmers[0].village} · ${(farmers[0].farms || []).length} farm(s)`
-                  : copy.desc}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('family')}
-            className="shrink-0 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[#163a2b] hover:bg-[#e6f3ec] cursor-pointer"
-          >
-            {farmers.length > 0 ? copy.viewBtn : copy.btn}
-          </button>
-        </div>
-      </section>
-
-      {/* 2. Clean Weather Hero */}
+      {/* 1. Climate & Weather Hero (Primary Top Card) */}
       {!weather ? (
         <section className="card-surface flex flex-col items-center gap-3 p-8 text-center">
           <AlertCircle className="h-8 w-8 text-amber-600" />
@@ -462,16 +316,7 @@ export default function Dashboard({
         </section>
       )}
 
-      {/* 3. Irrigation Planner & Cold-Night Watch */}
-      {weather && (
-        <FarmActionCards
-          weather={weather}
-          forecast={forecast}
-          selectedCrop={selectedCrop}
-        />
-      )}
-
-      {/* 4. Field Risk Overview & Upcoming Risk Timeline */}
+      {/* 2. Your Fields Overview (moved up right below Climate) */}
       <FieldPrioritySummary
         priorities={fieldPriorities}
         onSelectFieldCrop={(cropId) => {
@@ -480,6 +325,24 @@ export default function Dashboard({
         }}
         onViewAllFields={() => onNavigate('fields')}
       />
+
+      {/* 3. Daily Morning Briefing (Greeting + Field Prices + Wait/Sell Advice + Speaker/Call Preview) */}
+      <DailyMorningBriefing
+        user={user}
+        activeLocation={activeLocation}
+        fields={savedFields}
+        alerts={alerts}
+        weather={weather}
+      />
+
+      {/* 4. Irrigation Planner, Cold-Night Watch & Risk Timeline */}
+      {weather && (
+        <FarmActionCards
+          weather={weather}
+          forecast={forecast}
+          selectedCrop={selectedCrop}
+        />
+      )}
 
       {weather && (
         <RiskTimeline
@@ -587,36 +450,40 @@ export default function Dashboard({
         </div>
       </section>
 
-      {/* 7. Notifications, SMS/Voice Call Features & App Benefits */}
-      <section className="card-surface p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-ink">{copy.benefitsTitle}</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="surface-muted rounded-xl p-4">
-            <Bell className="h-5 w-5 text-[#2f855a]" />
-            <p className="mt-2 text-sm font-semibold text-ink">Smart Alerts</p>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Instant in-app notifications for cold nights, rain shifts, and community reports.
-            </p>
-          </div>
-          <div className="surface-muted rounded-xl p-4">
-            <div className="flex items-center gap-2 text-[#2f855a]">
-              <Smartphone className="h-5 w-5" />
-              <Phone className="h-4 w-4" />
+      {/* 7. Family Guardian Banner (Compact) */}
+      <section className="overflow-hidden rounded-2xl bg-[#163a2b] p-5 text-white shadow-sm">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <HeartHandshake className="h-5 w-5 text-[#7ee2a8]" />
             </div>
-            <p className="mt-2 text-sm font-semibold text-ink">SMS &amp; Voice Calls</p>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Planned integration to alert parents on basic phones in Telugu without requiring a smartphone.
-            </p>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#b9d4c6]">
+                {copy.tag}
+              </p>
+              <h2 className="mt-0.5 text-base font-semibold">
+                {farmers.length > 0
+                  ? `${farmers[0].relationship}'s Farm · ${farmers[0].fullName}`
+                  : copy.title}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#cde0d6]">
+                {farmers.length > 0
+                  ? `${farmers[0].village} · ${(farmers[0].farms || []).length} farm(s)`
+                  : copy.desc}
+              </p>
+            </div>
           </div>
-          <div className="surface-muted rounded-xl p-4">
-            <ShieldCheck className="h-5 w-5 text-[#2f855a]" />
-            <p className="mt-2 text-sm font-semibold text-ink">Family Peace of Mind</p>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Monitor multiple fields remotely, share care cards on WhatsApp, and call Kisan Helpline 1800-180-1551.
-            </p>
-          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('family')}
+            className="shrink-0 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#163a2b] hover:bg-[#e6f3ec] cursor-pointer"
+          >
+            {farmers.length > 0 ? copy.viewBtn : copy.btn}
+          </button>
         </div>
       </section>
+
       {/* 8. Location, Soil Type & Multi-Crop Starter Advisor */}
       <CropSoilAdvisor
         activeLocation={activeLocation}

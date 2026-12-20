@@ -2,17 +2,19 @@ import { Github, Linkedin, Mail } from 'lucide-react';
 
 export default function DeveloperCredit({ className = '' }) {
   return (
-    <footer className={`flex flex-col items-center gap-2.5 text-center ${className}`}>
-      <p className="text-xs text-ink-muted">
-        Designed and Developed by{' '}
-        <span className="font-semibold text-ink">Mukesh Katturi</span>
+    <footer className={`flex flex-col items-center text-center ${className}`}>
+      <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+        Designed and Developed by
       </p>
-      <div className="flex items-center gap-2.5">
+      <p className="mt-1 text-base font-semibold tracking-tight text-ink">
+        Mukesh Katturi
+      </p>
+      <div className="mt-3 flex items-center justify-center gap-2.5">
         <a
           href="mailto:mukeshkatturi0723@gmail.com"
           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-subtle bg-[var(--ff-surface)] text-ink-secondary transition-colors hover:border-[#2f855a] hover:text-[#163a2b] dark:hover:text-[#7ee2a8]"
-          aria-label="Email Mukesh Katturi"
-          title="Email"
+          aria-label="Send email to Mukesh Katturi"
+          title="mukeshkatturi0723@gmail.com"
         >
           <Mail className="h-4 w-4" />
         </a>

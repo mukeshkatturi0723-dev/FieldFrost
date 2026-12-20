@@ -48,7 +48,12 @@ export default function DiseaseCard({ disease, cropName }) {
               </div>
             )}
             <span className="absolute left-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-              {cropName} · {disease.image ? (isTe ? 'తెగులు చిత్రం' : 'Disease photo') : (isTe ? 'సూచన' : 'Care guide')}
+              {cropName} ·{' '}
+              {disease.image
+                ? disease.isCropPhoto
+                  ? (isTe ? 'పంట చిత్రం' : 'Crop photo')
+                  : (isTe ? 'తెగులు చిత్రం' : 'Disease photo')
+                : (isTe ? 'సూచన' : 'Care guide')}
             </span>
           </div>
         )}
