@@ -1,9 +1,33 @@
 import { buildMorningBriefing } from './morningBriefing.js';
 
 const SENT_KEY_PREFIX = 'fieldfrost_first_notif_sent_v1';
+const SLOT_KEY_PREFIX = 'fieldfrost_daily_slot_v1';
+
+/**
+ * Three daily notification slots (local device time).
+ * - Morning (7:00 AM): Greeting, field prices, wait/sell advice, climate & alerts
+ * - Afternoon (1:00 PM): Midday market check, climate/rain check & alerts
+ * - Evening (6:00 PM): Tomorrow price prediction, night climate & alerts
+ */
+export const DAILY_NOTIFICATION_SLOTS = [
+  { id: 'morning', label: 'Morning Briefing', timeLabel: '7:00 AM', hour: 7 },
+  { id: 'afternoon', label: 'Afternoon Update', timeLabel: '1:00 PM', hour: 13 },
+  { id: 'evening', label: 'Evening Forecast', timeLabel: '6:00 PM', hour: 18 },
+];
+
+export function getLocalDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 function getSentKey(userId) {
   return `${SENT_KEY_PREFIX}_${userId || 'default'}`;
+}
+
+function getSlotKey(userId, slotId, dateKey) {
+  return `${SLOT_KEY_PREFIX}_${userId || 'default'}_${dateKey}_${slotId}`;
 }
 
 export function isStandaloneInstalled() {
@@ -28,6 +52,40 @@ export function markFirstNotificationSent(userId) {
   } catch {
     // ignore storage errors
   }
+}
+
+export function hasSentDailySlot(userId, slotId, dateKey = getLocalDateKey()) {
+  try {
+    return localStorage.getItem(getSlotKey(userId, slotId, dateKey)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markDailySlotSent(userId, slotId, dateKey = getLocalDateKey()) {
+  try {
+    localStorage.setItem(getSlotKey(userId, slotId, dateKey), '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getDueDailySlot(now = new Date()) {
+  const hour = now.getHours();
+  for (let i = DAILY_NOTIFICATION_SLOTS.length - 1; i >= 0; i -= 1) {
+    if (hour >= DAILY_NOTIFICATION_SLOTS[i].hour) {
+      return DAILY_NOTIFICATION_SLOTS[i];
+    }
+  }
+  return null;
+}
+
+export function getTodaySlotStatuses(userId) {
+  const dateKey = getLocalDateKey();
+  return DAILY_NOTIFICATION_SLOTS.map((slot) => ({
+    ...slot,
+    sentToday: hasSentDailySlot(userId, slot.id, dateKey),
+  }));
 }
 
 /**
@@ -83,11 +141,54 @@ export async function requestNotificationPermissionSafe() {
   }
 }
 
+function buildSlotMessage(slotId, briefing) {
+  const topItems = briefing.fieldItems.slice(0, 2);
+  const priceSummary = topItems
+    .map((i) => {
+      const hint =
+        i.adviceType === 'wait' ? 'may rise' : i.adviceType === 'sell' ? 'may fall' : 'steady';
+      return `${i.name}: ₹${i.currentPrice}/kg (tmrw ₹${i.predictedTomorrowPrice}/kg, ${hint})`;
+    })
+    .join(' · ');
+
+  if (slotId === 'afternoon') {
+    const title = topItems[0]
+      ? `FieldFrost Afternoon: ${topItems[0].name} ₹${topItems[0].currentPrice}/kg`
+      : 'FieldFrost Afternoon Update';
+    const parts = [priceSummary, briefing.hasDangerAlert ? briefing.alertText : briefing.climateText]
+      .filter(Boolean);
+    return { title, body: parts.join('\n') || 'Check midday weather and mandi prices.' };
+  }
+
+  if (slotId === 'evening') {
+    const title = topItems[0]
+      ? `FieldFrost Evening: ${topItems[0].name} Est. Tmrw ₹${topItems[0].predictedTomorrowPrice}/kg`
+      : 'FieldFrost Evening Summary';
+    const parts = [
+      topItems
+        .map((i) => `${i.name}: Tmrw ₹${i.predictedTomorrowPrice}/kg (${i.adviceType === 'wait' ? 'wait' : i.adviceType === 'sell' ? 'sell early' : 'steady'})`)
+        .join(' · '),
+      briefing.hasDangerAlert ? briefing.alertText : briefing.climateText,
+    ].filter(Boolean);
+    return { title, body: parts.join('\n') || 'Review tomorrow’s predicted prices & night weather.' };
+  }
+
+  // Morning (default / first notification)
+  const title = topItems[0]
+    ? `FieldFrost Morning: ${topItems[0].name} ₹${topItems[0].currentPrice}/kg`
+    : 'FieldFrost Morning Briefing';
+  const parts = [
+    priceSummary,
+    briefing.hasDangerAlert ? briefing.alertText : briefing.climateText,
+  ].filter(Boolean);
+  return { title, body: parts.join('\n') || 'Open FieldFrost for your daily prices and weather.' };
+}
+
 /**
- * Fires the first FieldFrost notification (OS notification bar + sound + chime)
- * built from the farmer's added fields, nearest market rates, alerts, and climate.
+ * Displays a notification (OS notification bar + sound + chime) for a specific daily slot.
  */
-export async function sendFirstFieldNotification({
+export async function sendSlotNotification({
+  slotId = 'morning',
   userId,
   userName,
   language = 'en',
@@ -97,6 +198,7 @@ export async function sendFirstFieldNotification({
   weather = null,
   convertTemp,
   tempUnit,
+  markSent = true,
 }) {
   if (!fields || fields.length === 0) return { sent: false, reason: 'no_fields' };
   if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -117,37 +219,17 @@ export async function sendFirstFieldNotification({
     tempUnit,
   });
 
-  const fieldNames = briefing.fieldItems.map((i) => i.name).slice(0, 3).join(', ');
-  const firstItem = briefing.fieldItems[0];
-  const title = firstItem
-    ? `FieldFrost: ${firstItem.name} ₹${firstItem.currentPrice}/kg`
-    : 'FieldFrost Farm Update Ready';
-
-  const bodyParts = [];
-  if (briefing.fieldItems.length > 0) {
-    bodyParts.push(
-      briefing.fieldItems
-        .slice(0, 2)
-        .map((i) => `${i.name}: ₹${i.currentPrice}/kg (${i.adviceType === 'wait' ? 'may rise' : i.adviceType === 'sell' ? 'may fall' : 'steady'})`)
-        .join(' · ')
-    );
-  }
-  if (briefing.hasDangerAlert) {
-    bodyParts.push(briefing.alertText);
-  } else if (briefing.climateText) {
-    bodyParts.push(briefing.climateText);
-  }
-  const body = bodyParts.join('\n') || `Tracking ${fieldNames || 'your fields'} — open FieldFrost for full details.`;
+  const { title, body } = buildSlotMessage(slotId, briefing);
 
   const options = {
     body,
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
-    tag: 'fieldfrost-first-briefing',
+    tag: `fieldfrost-daily-${slotId}`,
     renotify: true,
-    silent: false, // let Android / OS play default notification sound
+    silent: false,
     vibrate: [200, 100, 200],
-    data: { url: '/' },
+    data: { url: '/', slotId },
   };
 
   playNotificationChime();
@@ -164,13 +246,12 @@ export async function sendFirstFieldNotification({
         shown = true;
       }
     } catch {
-      // fall through to window.Notification
+      // fall through
     }
   }
 
   if (!shown) {
     try {
-      // Fallback for browsers where SW registration isn't ready yet
       new Notification(title, options);
       shown = true;
     } catch {
@@ -178,6 +259,17 @@ export async function sendFirstFieldNotification({
     }
   }
 
-  markFirstNotificationSent(userId);
-  return { sent: true, title, body };
+  if (markSent) {
+    markFirstNotificationSent(userId);
+    markDailySlotSent(userId, slotId);
+  }
+  return { sent: true, slotId, title, body };
+}
+
+/**
+ * Fires the first FieldFrost notification right after install + fields added.
+ */
+export async function sendFirstFieldNotification(params) {
+  const due = getDueDailySlot() || DAILY_NOTIFICATION_SLOTS[0];
+  return sendSlotNotification({ ...params, slotId: due.id, markSent: true });
 }

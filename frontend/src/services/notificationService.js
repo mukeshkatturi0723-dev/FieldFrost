@@ -12,6 +12,7 @@ export const DEFAULT_NOTIFICATION_PREFS = {
   risk: true,
   report: true,
   general: true,
+  dailyPrices: true,
 };
 
 /**

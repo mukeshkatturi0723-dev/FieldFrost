@@ -52,10 +52,15 @@ import {
 } from './services/notificationService.js';
 import { createReport, loadReports } from './services/reportsService.js';
 import {
+  DAILY_NOTIFICATION_SLOTS,
+  getDueDailySlot,
+  getTodaySlotStatuses,
+  hasSentDailySlot,
   hasSentFirstNotification,
   isStandaloneInstalled,
   requestNotificationPermissionSafe,
   sendFirstFieldNotification,
+  sendSlotNotification,
 } from './utils/firstNotification.js';
 
 function getInitialTabFromPath() {
@@ -255,44 +260,67 @@ function FieldFrostShell() {
   const effectiveAlerts = isLiveBackend ? liveAlerts : intelligentAlerts;
   const unreadCount = effectiveAlerts.filter((a) => !a.read && !a.acknowledged).length;
 
-  // Automatically send the first notification with sound once installed AND fields are added.
-  useEffect(() => {
+  // Automatically check & fire 3x daily notifications (7:00 AM, 1:00 PM, 6:00 PM)
+  // while installed & fields exist. Respects browser permission and never double-fires a slot.
+  const runDailyNotificationCheck = useCallback(async () => {
     if (!isAppInstalled || fields.length === 0) {
       setShowNotifPromptBanner(false);
       return;
     }
-    if (isLoading || (isLiveBackend && liveStatsLoading)) return;
-    if (hasSentFirstNotification(userKey)) {
+    if (notificationPrefs?.dailyPrices === false) {
       setShowNotifPromptBanner(false);
       return;
     }
+    if (isLoading || (isLiveBackend && liveStatsLoading)) return;
     if (typeof window === 'undefined' || !('Notification' in window)) return;
+
+    const firstDone = hasSentFirstNotification(userKey);
+    const dueSlot = getDueDailySlot();
+    const needsFirst = !firstDone;
+    const needsSlot = dueSlot && !hasSentDailySlot(userKey, dueSlot.id);
+
+    if (!needsFirst && !needsSlot) {
+      setShowNotifPromptBanner(false);
+      return;
+    }
 
     if (Notification.permission === 'granted') {
       if (firstNotifAttemptedRef.current) return;
       firstNotifAttemptedRef.current = true;
       setShowNotifPromptBanner(false);
-      sendFirstFieldNotification({
-        userId: userKey,
-        userName: user?.fullName,
-        language,
-        activeLocation,
-        fields,
-        alerts: effectiveAlerts,
-        weather: weatherPayload.weather,
-        convertTemp,
-        tempUnit,
-      })
-        .then((res) => {
-          if (res?.sent) {
-            showToast('First FieldFrost alert sent with sound!', 'success');
-          } else {
-            firstNotifAttemptedRef.current = false;
-          }
-        })
-        .catch(() => {
-          firstNotifAttemptedRef.current = false;
-        });
+      try {
+        const res = needsFirst
+          ? await sendFirstFieldNotification({
+              userId: userKey,
+              userName: user?.fullName,
+              language,
+              activeLocation,
+              fields,
+              alerts: effectiveAlerts,
+              weather: weatherPayload.weather,
+              convertTemp,
+              tempUnit,
+            })
+          : await sendSlotNotification({
+              slotId: dueSlot.id,
+              userId: userKey,
+              userName: user?.fullName,
+              language,
+              activeLocation,
+              fields,
+              alerts: effectiveAlerts,
+              weather: weatherPayload.weather,
+              convertTemp,
+              tempUnit,
+            });
+        if (res?.sent) {
+          const label =
+            DAILY_NOTIFICATION_SLOTS.find((s) => s.id === res.slotId)?.label || 'Daily update';
+          showToast(`${label} notification sent with sound!`, 'success');
+        }
+      } finally {
+        firstNotifAttemptedRef.current = false;
+      }
     } else if (Notification.permission === 'default') {
       setShowNotifPromptBanner(true);
     } else {
@@ -301,8 +329,9 @@ function FieldFrostShell() {
   }, [
     isAppInstalled,
     fields,
-    isLiveBackend,
+    notificationPrefs?.dailyPrices,
     isLoading,
+    isLiveBackend,
     liveStatsLoading,
     userKey,
     user?.fullName,
@@ -314,6 +343,55 @@ function FieldFrostShell() {
     tempUnit,
     showToast,
   ]);
+
+  useEffect(() => {
+    runDailyNotificationCheck();
+    const timer = window.setInterval(runDailyNotificationCheck, 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        runDailyNotificationCheck();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [runDailyNotificationCheck]);
+
+  const handleTestDailyNotification = async () => {
+    const perm = await requestNotificationPermissionSafe();
+    if (perm !== 'granted') {
+      showToast(
+        perm === 'denied'
+          ? 'Notifications are blocked in browser settings.'
+          : 'Allow notifications to hear the test alert.',
+        'warning'
+      );
+      return;
+    }
+    if (fields.length === 0) {
+      showToast('Add a field in My Fields first to preview your price alert.', 'warning');
+      return;
+    }
+    const due = getDueDailySlot() || DAILY_NOTIFICATION_SLOTS[0];
+    const res = await sendSlotNotification({
+      slotId: due.id,
+      userId: userKey,
+      userName: user?.fullName,
+      language,
+      activeLocation,
+      fields,
+      alerts: effectiveAlerts,
+      weather: weatherPayload.weather,
+      convertTemp,
+      tempUnit,
+      markSent: false,
+    });
+    if (res?.sent) {
+      showToast('Test notification sent with sound!', 'success');
+    }
+  };
 
   const handleEnableFirstNotification = async () => {
     const perm = await requestNotificationPermissionSafe();
@@ -475,6 +553,8 @@ function FieldFrostShell() {
           activeLocation={activeLocation}
           onOpenVillageSearch={() => handleOpenVillageSearch('')}
           onLogout={handleLogout}
+          dailySlots={getTodaySlotStatuses(userKey)}
+          onTestDailyNotification={handleTestDailyNotification}
         />
       );
     }

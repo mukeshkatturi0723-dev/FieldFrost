@@ -25,6 +25,8 @@ export default function Settings({
   activeLocation,
   onOpenVillageSearch,
   onLogout,
+  dailySlots = [],
+  onTestDailyNotification = null,
 }) {
   const { theme, setTheme } = useTheme();
   const {
@@ -300,6 +302,7 @@ export default function Settings({
         </div>
         <div className="mt-4 divide-y divide-[var(--ff-border)]">
           {[
+            { key: 'dailyPrices', label: '3× Daily Price & Weather Alerts', desc: 'Morning (7 AM), Afternoon (1 PM), and Evening (6 PM) with sound.' },
             { key: 'weather', label: 'Weather Alerts', desc: 'Rain, humidity, and cool-night alerts.' },
             { key: 'risk', label: 'Crop Monitoring Alerts', desc: 'Experimental risk reminders.' },
             { key: 'report', label: 'Field Report Updates', desc: 'Updates when observations are logged.' },
@@ -328,6 +331,53 @@ export default function Settings({
             </div>
           ))}
         </div>
+
+        {dailySlots.length > 0 && (
+          <div className="mt-4 rounded-xl border border-[#b7dcc6] bg-[#f2f9f5] p-4 dark:border-[#2a543e] dark:bg-[#1a3326]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#163a2b] dark:text-[#7ee2a8]">
+                Today&apos;s 3× Daily Notification Schedule
+              </p>
+              {onTestDailyNotification && (
+                <button
+                  type="button"
+                  onClick={onTestDailyNotification}
+                  className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1 text-[11px]"
+                >
+                  <Volume2 className="h-3.5 w-3.5 text-[#2f855a]" />
+                  Test Sound Alert
+                </button>
+              )}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {dailySlots.map((slot) => (
+                <div
+                  key={slot.id}
+                  className="flex items-center justify-between rounded-lg bg-white/90 px-3 py-2 text-xs dark:bg-black/25"
+                >
+                  <div>
+                    <p className="font-semibold text-ink">{slot.timeLabel}</p>
+                    <p className="text-[10px] text-ink-muted">{slot.label}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      slot.sentToday
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {slot.sentToday ? 'Sent' : 'Pending'}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2.5 text-[10px] leading-relaxed text-[#385849] dark:text-[#b9d4c6]">
+              Fires automatically with sound while FieldFrost is open or reopened on your device.
+              Background delivery while the app is fully closed requires server-side Web Push
+              (VAPID + daily cloud scheduler).
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Demo profile */}
