@@ -623,7 +623,7 @@ export default function MyFields({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="fld-crop" className="mb-1.5 block text-xs font-semibold text-ink">
-                    Crop (Search 24+ Indian crops)
+                    Crop (Search 75+ Indian crops)
                   </label>
                   <input
                     type="text"
