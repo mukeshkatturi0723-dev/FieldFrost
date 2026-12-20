@@ -17,7 +17,7 @@ export default function About() {
           About FieldFrost
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Smarter Winter Decisions for Every Field — Built for the AWS Hackathon.
+          Smarter Crop Decisions for Every Season — Built for Indian Farmers.
         </p>
       </section>
 
@@ -38,7 +38,7 @@ export default function About() {
 
         <p className="text-sm leading-relaxed text-ink-secondary">
           FieldFrost helps farmers with limited reading ability make timely
-          winter crop decisions using real photographs, live weather forecasts,
+          year-round crop decisions using real photographs, live weather forecasts,
           spray &amp; irrigation guidance, disease remedies, and natural spoken
           audio in Telugu, Tamil, Hindi, Kannada, Malayalam, and English.
         </p>

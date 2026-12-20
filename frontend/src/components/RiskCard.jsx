@@ -44,7 +44,7 @@ export default function RiskCard({ crop }) {
     return (
       <section className="card-surface p-6">
         <p className="text-sm text-ink-muted">
-          Select a crop above to inspect its experimental winter risk summary.
+          Select a crop above to inspect its experimental seasonal risk summary.
         </p>
       </section>
     );
@@ -79,7 +79,7 @@ export default function RiskCard({ crop }) {
             id="crop-risk-heading"
             className="mt-1 text-lg font-semibold text-ink"
           >
-            {localizedCrop} — Winter Exposure
+            {localizedCrop} — Weather Risk Exposure
           </h2>
         </div>
 

@@ -236,7 +236,7 @@ export default function CommunityAlerts({ activeLocation, fields = [] }) {
           <p className="mt-1 text-sm text-ink-secondary">
             {isTe
               ? 'సమీప గ్రామాల రైతుల పరిశీలనలు — అధికారిక హెచ్చరికలు కాదు.'
-              : 'Share and confirm local winter weather observations. Clearly separated from official expert alerts.'}
+              : 'Share and confirm local weather and crop observations year-round. Clearly separated from official expert alerts.'}
           </p>
         </div>
 

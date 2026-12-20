@@ -73,16 +73,16 @@ export default function Login({ onSwitchView }) {
           </div>
           <div>
             <p className="text-lg font-semibold leading-tight">FieldFrost</p>
-            <p className="text-xs text-[#b9d4c6]">Winter Crop Risk Intelligence</p>
+            <p className="text-xs text-[#b9d4c6]">All-Season Agricultural Intelligence</p>
           </div>
         </div>
 
         <div className="space-y-4">
           <h1 className="text-3xl font-semibold leading-tight tracking-tight">
-            Smarter Winter Decisions for Every Field.
+            Smarter Crop Decisions for Every Season.
           </h1>
           <p className="text-sm leading-relaxed text-[#cde0d6]">
-            Monitor coastal and regional winter weather patterns, compare
+            Monitor coastal and regional weather patterns year-round, compare
             experimental crop risk summaries, manage your plots, and log field
             observations in one calm, readable workspace.
           </p>
@@ -137,7 +137,7 @@ export default function Login({ onSwitchView }) {
                 Welcome back
               </h2>
               <p className="mt-1 text-sm text-ink-secondary">
-                Sign in to access your FieldFrost winter workspace.
+                Sign in to access your FieldFrost farm workspace.
               </p>
             </div>
 
