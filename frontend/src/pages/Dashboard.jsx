@@ -23,6 +23,7 @@ import {
 import CropSelector from '../components/CropSelector.jsx';
 import CropSoilAdvisor from '../components/CropSoilAdvisor.jsx';
 import DailyMorningBriefing from '../components/DailyMorningBriefing.jsx';
+import DeveloperCredit from '../components/DeveloperCredit.jsx';
 import DiseaseCard from '../components/DiseaseCard.jsx';
 import FarmActionCards from '../components/FarmActionCards.jsx';
 import FieldPrioritySummary from '../components/FieldPrioritySummary.jsx';
@@ -621,6 +622,8 @@ export default function Dashboard({
         activeLocation={activeLocation}
         defaultCropIds={addedFieldCrops.map((fc) => fc.id)}
       />
+
+      <DeveloperCredit className="border-t border-subtle pt-6 pb-2" />
     </div>
   );
 }
