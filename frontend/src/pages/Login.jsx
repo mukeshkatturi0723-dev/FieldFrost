@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import AppTutorialModal from '../components/AppTutorialModal.jsx';
+import InstallAppButton from '../components/InstallAppButton.jsx';
 
 export default function Login({ onSwitchView }) {
   const { login, authLoading, isCognitoConfigured, authConfigStatus } = useAuth();
@@ -123,6 +124,8 @@ export default function Login({ onSwitchView }) {
               <ThemeToggle />
             </div>
           </div>
+
+          <InstallAppButton variant="banner" />
 
           <div className="card-surface p-6 sm:p-8">
             <div className="mb-5">

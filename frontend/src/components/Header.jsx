@@ -18,6 +18,7 @@ import {
   User,
 } from 'lucide-react';
 import AppTutorialModal from './AppTutorialModal.jsx';
+import InstallAppButton from './InstallAppButton.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 
@@ -89,6 +90,9 @@ export default function Header({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {/* Mobile PWA Install button (auto-hides once installed) */}
+        <InstallAppButton variant="compact" />
+
         {/* About / App Tutorial (!) button */}
         <button
           type="button"
