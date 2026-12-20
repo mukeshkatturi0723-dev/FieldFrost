@@ -4,7 +4,7 @@ export default function DeveloperCredit({ className = '' }) {
   return (
     <footer className={`flex flex-col items-center gap-2.5 text-center ${className}`}>
       <p className="text-xs text-ink-muted">
-        Designed &amp; Developed by{' '}
+        Designed and Developed by{' '}
         <span className="font-semibold text-ink">Mukesh Katturi</span>
       </p>
       <div className="flex items-center gap-2.5">
