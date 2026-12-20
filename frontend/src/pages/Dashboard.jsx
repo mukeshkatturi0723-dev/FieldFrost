@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import CropSelector from '../components/CropSelector.jsx';
 import CropSoilAdvisor from '../components/CropSoilAdvisor.jsx';
+import DailyMorningBriefing from '../components/DailyMorningBriefing.jsx';
 import DiseaseCard from '../components/DiseaseCard.jsx';
 import FarmActionCards from '../components/FarmActionCards.jsx';
 import FieldPrioritySummary from '../components/FieldPrioritySummary.jsx';
@@ -353,6 +354,15 @@ export default function Dashboard({
           </div>
         )}
       </section>
+
+      {/* Daily Morning Briefing (Greeting + Field Prices + Wait/Sell Advice + Alert + Climate + Speaker/Call Preview) */}
+      <DailyMorningBriefing
+        user={user}
+        activeLocation={activeLocation}
+        fields={savedFields}
+        alerts={alerts}
+        weather={weather}
+      />
 
       {/* 1. Family Guardian Banner (Translated into all 6 languages) */}
       <section className="overflow-hidden rounded-2xl bg-[#163a2b] p-5 text-white shadow-sm sm:p-6">
