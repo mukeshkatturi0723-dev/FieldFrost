@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Loader2, Volume2 } from 'lucide-react';
 import Sidebar from './components/Sidebar.jsx';
 import Header from './components/Header.jsx';
 import BottomNav from './components/BottomNav.jsx';
@@ -51,6 +51,12 @@ import {
   saveNotificationPrefs,
 } from './services/notificationService.js';
 import { createReport, loadReports } from './services/reportsService.js';
+import {
+  hasSentFirstNotification,
+  isStandaloneInstalled,
+  requestNotificationPermissionSafe,
+  sendFirstFieldNotification,
+} from './utils/firstNotification.js';
 
 function getInitialTabFromPath() {
   if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
@@ -61,9 +67,10 @@ function getInitialTabFromPath() {
 
 function FieldFrostShell() {
   const { user, isAdmin, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, language, convertTemp, tempUnit } = useLanguage();
   const { showToast } = useToast();
   const isLiveBackend = IS_LIVE_BACKEND_CONFIGURED;
+  const userKey = user?.sub || user?.id || user?.email || 'default';
 
   const [activeTab, setActiveTab] = useState(getInitialTabFromPath);
   const [selectedCropId, setSelectedCropId] = useState('paddy');
@@ -103,6 +110,31 @@ function FieldFrostShell() {
   const [notificationPrefs, setNotificationPrefs] = useState(() =>
     loadNotificationPrefs()
   );
+  const [isAppInstalled, setIsAppInstalled] = useState(isStandaloneInstalled);
+  const [demoFieldsTick, setDemoFieldsTick] = useState(0);
+  const [showNotifPromptBanner, setShowNotifPromptBanner] = useState(false);
+  const firstNotifAttemptedRef = useRef(false);
+
+  // Detect installation live (in case user installs during this session)
+  useEffect(() => {
+    const onInstalled = () => {
+      setIsAppInstalled(true);
+      firstNotifAttemptedRef.current = false;
+    };
+    const mql = window.matchMedia?.('(display-mode: standalone)');
+    const onDisplayChange = (e) => {
+      if (e.matches) {
+        setIsAppInstalled(true);
+        firstNotifAttemptedRef.current = false;
+      }
+    };
+    window.addEventListener('appinstalled', onInstalled);
+    mql?.addEventListener?.('change', onDisplayChange);
+    return () => {
+      window.removeEventListener('appinstalled', onInstalled);
+      mql?.removeEventListener?.('change', onDisplayChange);
+    };
+  }, []);
 
   // Sync browser back/forward navigation with custom state-based tabs (including /admin)
   useEffect(() => {
@@ -197,7 +229,10 @@ function FieldFrostShell() {
     [weatherPayload, activeLocation, evaluatedCrops]
   );
 
-  const fields = isLiveBackend ? liveFields : loadFields();
+  const fields = useMemo(
+    () => (isLiveBackend ? liveFields : loadFields()),
+    [isLiveBackend, liveFields, demoFieldsTick]
+  );
   const communityAlerts = isLiveBackend ? liveCommunityReports : loadCommunityAlerts();
   const fieldPriorities = useMemo(
     () => evaluateFieldPriority(fields, weatherPayload),
@@ -219,6 +254,98 @@ function FieldFrostShell() {
 
   const effectiveAlerts = isLiveBackend ? liveAlerts : intelligentAlerts;
   const unreadCount = effectiveAlerts.filter((a) => !a.read && !a.acknowledged).length;
+
+  // Automatically send the first notification with sound once installed AND fields are added.
+  useEffect(() => {
+    if (!isAppInstalled || fields.length === 0) {
+      setShowNotifPromptBanner(false);
+      return;
+    }
+    if (isLoading || (isLiveBackend && liveStatsLoading)) return;
+    if (hasSentFirstNotification(userKey)) {
+      setShowNotifPromptBanner(false);
+      return;
+    }
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+
+    if (Notification.permission === 'granted') {
+      if (firstNotifAttemptedRef.current) return;
+      firstNotifAttemptedRef.current = true;
+      setShowNotifPromptBanner(false);
+      sendFirstFieldNotification({
+        userId: userKey,
+        userName: user?.fullName,
+        language,
+        activeLocation,
+        fields,
+        alerts: effectiveAlerts,
+        weather: weatherPayload.weather,
+        convertTemp,
+        tempUnit,
+      })
+        .then((res) => {
+          if (res?.sent) {
+            showToast('First FieldFrost alert sent with sound!', 'success');
+          } else {
+            firstNotifAttemptedRef.current = false;
+          }
+        })
+        .catch(() => {
+          firstNotifAttemptedRef.current = false;
+        });
+    } else if (Notification.permission === 'default') {
+      setShowNotifPromptBanner(true);
+    } else {
+      setShowNotifPromptBanner(false);
+    }
+  }, [
+    isAppInstalled,
+    fields,
+    isLiveBackend,
+    isLoading,
+    liveStatsLoading,
+    userKey,
+    user?.fullName,
+    language,
+    activeLocation,
+    effectiveAlerts,
+    weatherPayload.weather,
+    convertTemp,
+    tempUnit,
+    showToast,
+  ]);
+
+  const handleEnableFirstNotification = async () => {
+    const perm = await requestNotificationPermissionSafe();
+    if (perm !== 'granted') {
+      setShowNotifPromptBanner(false);
+      showToast(
+        perm === 'denied'
+          ? 'Notifications are blocked in browser settings.'
+          : 'Enable notification permission to receive sound alerts.',
+        'warning'
+      );
+      return;
+    }
+    setShowNotifPromptBanner(false);
+    firstNotifAttemptedRef.current = true;
+    const res = await sendFirstFieldNotification({
+      userId: userKey,
+      userName: user?.fullName,
+      language,
+      activeLocation,
+      fields,
+      alerts: effectiveAlerts,
+      weather: weatherPayload.weather,
+      convertTemp,
+      tempUnit,
+    });
+    if (res?.sent) {
+      showToast('First FieldFrost notification sent with sound!', 'success');
+    } else {
+      firstNotifAttemptedRef.current = false;
+    }
+  };
 
   const handleMarkRead = (id) => {
     const next = new Set(readIds);
@@ -311,7 +438,9 @@ function FieldFrostShell() {
           fields={fields}
           weatherPayload={weatherPayload}
           onNavigate={handleNavigate}
-          onDataChanged={isLiveBackend ? loadLiveSummary : undefined}
+          onDataChanged={
+            isLiveBackend ? loadLiveSummary : () => setDemoFieldsTick((v) => v + 1)
+          }
         />
       );
     }
@@ -327,7 +456,9 @@ function FieldFrostShell() {
           onMarkRead={handleMarkRead}
           onMarkAllRead={handleMarkAllRead}
           onAcknowledge={handleAcknowledge}
-          onDataChanged={isLiveBackend ? loadLiveSummary : undefined}
+          onDataChanged={
+            isLiveBackend ? loadLiveSummary : () => setDemoFieldsTick((v) => v + 1)
+          }
         />
       );
     }
@@ -395,7 +526,9 @@ function FieldFrostShell() {
         <MyFields
           crops={evaluatedCrops}
           activeLocation={activeLocation}
-          onDataChanged={isLiveBackend ? loadLiveSummary : undefined}
+          onDataChanged={
+            isLiveBackend ? loadLiveSummary : () => setDemoFieldsTick((v) => v + 1)
+          }
           onInspectCropRisk={(cropId) => {
             setSelectedCropId(cropId);
             handleNavigate('crops');
@@ -456,6 +589,25 @@ function FieldFrostShell() {
           fetchedAt={weatherPayload.fetchedAt}
           onRetry={handleRefresh}
         />
+
+        {showNotifPromptBanner && (
+          <div className="border-b border-[#b7dcc6] bg-[#e6f3ec] px-4 py-2.5 text-[#163a2b] sm:px-6 lg:px-8 dark:border-[#2a543e] dark:bg-[#162d22] dark:text-[#e6f3ec]">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2 font-medium">
+                <Bell className="h-4 w-4 text-[#2f855a] dark:text-[#7ee2a8]" />
+                Your fields are ready! Allow notifications to get your first price &amp; weather alert with sound.
+              </span>
+              <button
+                type="button"
+                onClick={handleEnableFirstNotification}
+                className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                Enable &amp; Send Now
+              </button>
+            </div>
+          </div>
+        )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-12">
           {renderContent()}

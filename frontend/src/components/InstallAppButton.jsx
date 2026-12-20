@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, Download, Share, Smartphone, X } from 'lucide-react';
+import { requestNotificationPermissionSafe } from '../utils/firstNotification.js';
 
 // Module-level cache so beforeinstallprompt is never lost between Login & Header mounts.
 let cachedInstallPrompt = null;
@@ -47,6 +48,7 @@ export default function InstallAppButton({ variant = 'compact' }) {
       setInstalled(true);
       setDeferredPrompt(null);
       setShowGuide(false);
+      requestNotificationPermissionSafe().catch(() => {});
     };
     const mql = window.matchMedia?.('(display-mode: standalone)');
     const onDisplayChange = (e) => {
@@ -75,6 +77,7 @@ export default function InstallAppButton({ variant = 'compact' }) {
       setDeferredPrompt(null);
       if (outcome === 'accepted') {
         setInstalled(true);
+        requestNotificationPermissionSafe().catch(() => {});
       }
       return;
     }
