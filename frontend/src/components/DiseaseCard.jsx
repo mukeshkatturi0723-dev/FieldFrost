@@ -28,17 +28,27 @@ export default function DiseaseCard({ disease, cropName }) {
   return (
     <section className="card-surface overflow-hidden">
       <div className="grid md:grid-cols-12">
-        {/* Disease Photograph (hidden in Low-Data Mode) */}
+        {/* Disease Photograph or clean fallback (hidden in Low-Data Mode) */}
         {!lowDataMode && (
           <div className="relative h-56 bg-[var(--ff-surface-muted)] md:col-span-4 md:h-auto">
-            <img
-              src={disease.image}
-              alt={disease.alt}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
+            {disease.image ? (
+              <img
+                src={disease.image}
+                alt={disease.alt}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 bg-[#e6f3ec] p-6 text-center text-[#163a2b] dark:bg-[#1a3326] dark:text-[#7ee2a8]">
+                <Stethoscope className="h-10 w-10 opacity-80" />
+                <p className="text-sm font-semibold">{cropName}</p>
+                <p className="text-[11px] opacity-80">
+                  {isTe ? 'నివారణ & జాగ్రత్తల మార్గదర్శి' : 'Disease & Care Reference'}
+                </p>
+              </div>
+            )}
             <span className="absolute left-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-              {cropName} · {isTe ? 'తెగులు చిత్రం' : 'Disease photo'}
+              {cropName} · {disease.image ? (isTe ? 'తెగులు చిత్రం' : 'Disease photo') : (isTe ? 'సూచన' : 'Care guide')}
             </span>
           </div>
         )}

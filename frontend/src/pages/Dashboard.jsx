@@ -27,8 +27,8 @@ import FieldPrioritySummary from '../components/FieldPrioritySummary.jsx';
 import RiskTimeline from '../components/RiskTimeline.jsx';
 import SpeakButton from '../components/SpeakButton.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { CROP_DISEASES } from '../data/cropDiseases.js';
-import { getCropSuggestions } from '../data/indianCrops.js';
+import { getDiseaseInfo } from '../data/cropDiseases.js';
+import { INDIAN_CROPS, getCropSuggestions } from '../data/indianCrops.js';
 import { buildWeatherSpeech } from '../data/spokenWeather.js';
 import { prefetchSpeech } from '../services/voiceService.js';
 import { evaluateFieldPriority } from '../services/fieldPriorityEngine.js';
@@ -123,9 +123,15 @@ export default function Dashboard({
   const { weather, forecast = [], hourlyForecast = [], crops = [], activeLocation } = data;
   const [hasChosenCrop, setHasChosenCrop] = useState(false);
 
-  const selectedCrop = crops.find((c) => c.id === selectedCropId) || crops[0];
-  const selectedDisease = CROP_DISEASES[selectedCrop?.id] || CROP_DISEASES.paddy;
-  const cropName = t(`cropNames.${selectedCrop?.id}`) || selectedCrop?.name;
+  const selectedCrop = crops.find((c) => c.id === selectedCropId);
+  const catalogCrop = INDIAN_CROPS.find((c) => c.id === selectedCropId);
+  const activeCropId = selectedCropId || crops[0]?.id || 'paddy';
+  const selectedDisease = getDiseaseInfo(activeCropId);
+  const cropName =
+    selectedCrop?.name ||
+    catalogCrop?.name ||
+    t(`cropNames.${activeCropId}`) ||
+    activeCropId;
   const firstName = (user?.fullName || 'Farmer').split(' ')[0];
   const copy = FAMILY_COPY[language] || FAMILY_COPY.en;
 

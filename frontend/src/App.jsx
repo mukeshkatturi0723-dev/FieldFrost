@@ -360,6 +360,7 @@ function FieldFrostShell() {
       return (
         <CropIntelligence
           crops={evaluatedCrops}
+          fields={fields}
           selectedCropId={selectedCropId}
           onSelectCrop={setSelectedCropId}
         />
