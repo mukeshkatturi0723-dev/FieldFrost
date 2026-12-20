@@ -1,47 +1,115 @@
-# FieldFrost 4.0 — Community-Informed Agricultural Intelligence & Family Guardian Network
+# FieldFrost 3.0 — Agricultural Intelligence & Family Guardian Network
 
-**Tagline:** *"Protecting Every Field, Connecting Every Family."*  
-**Event:** AWS Winter Hacks 2026
+**Protecting Every Field, Connecting Every Family.**
 
-## The Real-World Problem
-Many farmers do not own smartphones or struggle with complicated weather and agricultural apps. Their children and family members often live away for work or study and want a simple, trustworthy way to monitor their parents' fields remotely.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Workers-163a2b?style=for-the-badge)](https://fieldfrost.mukeshkatturi0723.workers.dev)
+[![GitHub](https://img.shields.io/badge/GitHub-FieldFrost-2f855a?style=for-the-badge&logo=github)](https://github.com/mukeshkatturi0723-dev/FieldFrost)
 
-## The Solution
-**FieldFrost 4.0** bridges smartphone-owning family members and farmers with basic phones:
-- **Family Guardian Network:** Register a father's or mother's farm (with explicit consent), attach farms and fields, monitor live village weather, experimental crop-risk indicators, and alerts remotely.
-- **Clean 5-Tab Navigation:** `Home` · `Weather` · `Disease Intelligence` · `Alerts` · `My Fields`, plus a minimal header with clickable location, alert bell, and three-dot settings menu.
-- **Real Open-Meteo Weather & Geocoding:** Live current conditions, hourly forecast, 7-day forecast, village search & confirmation, offline caching with timestamps.
-- **Responsible Disease Intelligence:** Real crop & disease photos (Paddy, Maize, Wheat, Chilli), safe home/organic remedies, general medicine references, side-by-side leaf photo comparison, WhatsApp share, and free Kisan Helpline (`1800-180-1551`). *(No fake AI diagnosis claimed.)*
-- **Intelligent Alerts & Village Risk Radar:** Deduplicated weather/field/community alerts with acknowledgement tracking, plus village-level clustering of farmer-submitted observations.
-- **Instant 6-Language Voice Assistant:** Natural Telugu, Tamil, Hindi, Kannada, Malayalam, and English playback via cached same-origin `/api/tts` MP3 streaming + Web Speech STT.
-- **Offline & Low-Data Mode:** Cached last weather response, offline banner, service worker app shell, and Low-Data Mode toggle for 2G/3G networks.
+- **Live App:** https://fieldfrost.mukeshkatturi0723.workers.dev
+- **Repository:** https://github.com/mukeshkatturi0723-dev/FieldFrost
 
-## AWS Serverless Backend (`backend/`)
-- `backend/lambda/handler.py` — Python 3.12 Lambda implementing:
-  - `GET /health` · `GET /weather`
-  - `GET /fields` · `POST /fields` · `GET /fields/{id}` · `PUT /fields/{id}` · `DELETE /fields/{id}` · `GET /fields/{id}/risk`
-  - `GET /farmers` · `POST /farmers` (consent required, phone masked/omitted in responses)
-  - `GET /community-reports` · `POST /community-reports`
-  - `GET /alerts` · `POST /alerts/{id}/ack` · `GET /notifications`
-- `backend/template.yaml` — AWS SAM template (API Gateway HTTP API + Lambda Python 3.12 + 5 DynamoDB tables with narrowly scoped IAM permissions and configurable CORS)
-- **Status:** Ready for deployment; **NOT yet deployed** to AWS. Authentication and user-level data isolation are required before production.
+---
 
-## Local Setup
+## Overview
+
+Many smallholder farmers do not own smartphones or struggle with complex weather apps, while family members living away want a reliable way to monitor their parents' fields remotely.
+
+**FieldFrost 3.0** bridges smartphone-owning family members and farmers with a visual-first, multilingual web app backed by a serverless AWS architecture.
+
+## Key Features
+
+- **Amazon Cognito Authentication & RBAC:** Email sign-up, 6-digit OTP verification with resend cooldown, secure SRP sign-in, forgot/reset password, and role-based access (`farmers` and `admins` groups).
+- **Family Guardian Network:** Register family farmers with explicit consent, view masked contact details, and manage family farmer records securely (`GET`/`POST`/`PUT`/`DELETE /farmers`).
+- **My Fields Management:** Full live CRUD with crop search (24+ Indian crops), optional GPS coordinates, optimistic concurrency (`version` + HTTP `409`), pagination, and experimental weather-based crop-risk checks.
+- **Live Weather & Forecasts:** Open-Meteo current conditions, hourly strip, and 7-day forecast with village search and offline caching.
+- **Disease Intelligence:** Crop and disease guides (Paddy, Maize, Wheat, Chilli), home/organic care notes, medicine references, and Kisan Helpline (`1800-180-1551`). *(No fake AI diagnosis claimed.)*
+- **Alerts, Notifications & Community Reports:** Persistent owner-scoped alerts (`POST /alerts/{id}/ack` idempotent), notifications (`POST /notifications/{id}/read`), and shared community observations (internal `authorId` hidden).
+- **Administration Dashboard (`/admin`):** Role-gated overview (`totalRegisteredAccounts` from Cognito vs `totalFarmers` from DynamoDB), masked Family Farmer Records table, and community report moderation.
+- **Multilingual Voice & Low-Data UX:** 6 languages (Telugu, Tamil, Hindi, Kannada, Malayalam, English), dark/light theme, Simple Farmer Mode, and responsive mobile bottom navigation.
+
+---
+
+## Architecture
+
+| Layer | Technology |
+|---|---|
+| **Frontend Hosting** | Cloudflare Workers Static Assets (HTTPS, SPA routing via `frontend/wrangler.jsonc`) |
+| **Frontend App** | React 18, Vite 6, Tailwind CSS, AWS Amplify v6, Axios, Recharts, Lucide React |
+| **Authentication** | Amazon Cognito User Pool (`farmers` auto-assigned via `PostConfirmationFunction`, `admins` AWS-admin assigned only) |
+| **API Layer** | Amazon API Gateway HTTP API (`CognitoJwtAuthorizer`, rate throttling, configurable CORS) |
+| **Backend Compute** | AWS Lambda (Python 3.12) — `backend/lambda/handler.py` |
+| **Database** | 5 Amazon DynamoDB tables (`PAY_PER_REQUEST`, SSE enabled, `DeletionPolicy: Retain`) + `ownerId-index` GSIs |
+| **Weather Data** | Open-Meteo Forecast & Geocoding APIs |
+
+### Security Highlights
+- All 20 non-health API routes require a verified Cognito JWT (`GET /health` is public).
+- Strict owner-level DynamoDB isolation (`ownerId = JWT sub`) with conditional writes and `ConsistentRead=True` failure checks.
+- HMAC-SHA256-signed pagination tokens bound to user `sub`, resource, scope, and 15-minute expiry.
+- Farmer phone numbers are masked (`******XXXX`) in all API responses; internal `authorId` is stripped from community report responses.
+- Least-privilege IAM policies scoped to exact DynamoDB table/index ARNs and the exact Cognito User Pool ARN.
+- Zero AWS credentials or signing secrets stored in frontend code or committed to Git.
+
+---
+
+## API Routes (21 Total)
+
+| Category | Endpoints |
+|---|---|
+| **Public** | `GET /health` |
+| **Weather** | `GET /weather?lat={lat}&lon={lon}` |
+| **Fields** | `GET /fields` · `POST /fields` · `GET /fields/{id}` · `PUT /fields/{id}` · `DELETE /fields/{id}` · `GET /fields/{id}/risk` |
+| **Family Guardian** | `GET /farmers` · `POST /farmers` · `PUT /farmers/{id}` · `DELETE /farmers/{id}` |
+| **Community Reports** | `GET /community-reports` · `POST /community-reports` |
+| **Alerts** | `GET /alerts` · `POST /alerts/{id}/ack` |
+| **Notifications** | `GET /notifications` · `POST /notifications/{id}/read` |
+| **Admin (`admins` only)** | `GET /admin/overview` · `GET /admin/farmers` · `POST /admin/reports/{id}/status` |
+
+---
+
+## Local Development
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
 Production build:
+
 ```bash
+cd frontend
 npm run build
 ```
 
-Frontend API configuration uses `frontend/.env` (`VITE_API_BASE_URL`). Leave it empty for local Demo Mode, or set it to your deployed API Gateway `ApiUrl` after running `sam deploy`. Live backend failures do not silently fall back to mock data.
+### Environment Variables (`frontend/.env.local`)
+Leave `VITE_API_BASE_URL` empty to run in **Demo Mode** (`localStorage`), or configure your deployed stack outputs for **Live Mode**:
 
-## Future Scope (Clearly Labelled — Not Yet Operational)
-- **WhatsApp Business Platform notifications** (official API, templates, opt-in, messaging charges)
-- **SMS Alerts** (Indian SMS provider + TRAI DLT compliance + messaging charges)
-- **Automated Telugu Voice Calls** (telephony provider + Polly Neural + call charges)
-- **Validated AI crop disease diagnosis model** & **authorized expert verification**
-- **Amazon Cognito production authentication** (replaces current demo session)
+```env
+VITE_API_BASE_URL=https://<api-id>.execute-api.ap-south-1.amazonaws.com
+VITE_AWS_REGION=ap-south-1
+VITE_COGNITO_USER_POOL_ID=ap-south-1_XXXXXXXXX
+VITE_COGNITO_USER_POOL_CLIENT_ID=<spa-client-id>
+```
+
+---
+
+## Backend Validation & Tests
+
+```bash
+python -m py_compile backend/lambda/handler.py
+python -m unittest backend/tests/test_handler.py -v
+cd backend
+sam validate --lint --template-file template.yaml --region ap-south-1
+sam build --template template.yaml
+```
+
+For full deployment instructions and cost notes, see [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) and [PRODUCTION_LAUNCH_GUIDE.md](PRODUCTION_LAUNCH_GUIDE.md).
+
+---
+
+## Future Scope (Not Yet Integrated)
+- **WhatsApp Business API**, **SMS Alerts (TRAI DLT)**, and **Automated Voice Calls**
+- **Scheduled EventBridge weather/risk alert generation**
+- **S3 presigned URL photo uploads** for community reports
+- **Validated AI crop disease diagnosis model**
+- **Custom domain + separate `fieldfrost-prod` stack**
